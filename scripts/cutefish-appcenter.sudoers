@@ -1,0 +1,4 @@
+# Cutefish App Center — hardened privilege boundary for %wheel
+# Only the validated wrapper script and pacman (for yay/makepkg AUR builds) are permitted.
+%wheel ALL=(root) NOPASSWD: /usr/local/lib/cutefish-extras/pacman-wrapper.sh
+%wheel ALL=(root) NOPASSWD: /usr/bin/pacman

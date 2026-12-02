@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=App Center
+Name[pt_BR]=Central de Aplicativos
+GenericName=Software Center
+GenericName[pt_BR]=Central de Programas
+Comment=Install and manage Arch Linux, AUR, Android and Windows applications
+Comment[pt_BR]=Instale e gerencie aplicativos Arch Linux, AUR, Android e Windows
+Exec=cutefish-appcenter
+Icon=system-software-install
+Categories=System;PackageManager;
+Keywords=app;store;software;pacman;aur;android;windows;waydroid;wine;
+StartupNotify=true
+SingleMainWindow=true

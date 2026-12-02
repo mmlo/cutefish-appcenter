@@ -1,0 +1,127 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: cutefish-appcenter 1.0\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "App Center"
+msgstr "Central de Aplicativos"
+
+msgid "Apps"
+msgstr "Aplicativos"
+
+msgid "Updates"
+msgstr "Atualizações"
+
+msgid "Installed"
+msgstr "Instalados"
+
+msgid "Pacman"
+msgstr "Pacman"
+
+msgid "AUR"
+msgstr "AUR"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "Packages"
+msgstr "Pacotes"
+
+msgid "Install"
+msgstr "Instalar"
+
+msgid "Uninstall"
+msgstr "Desinstalar"
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "Update all"
+msgstr "Atualizar tudo"
+
+msgid "Update available"
+msgstr "Atualização disponível"
+
+msgid "Check again"
+msgstr "Verificar novamente"
+
+msgid "Checking for updates…"
+msgstr "Verificando atualizações…"
+
+msgid "Everything is up to date"
+msgstr "Tudo está atualizado"
+
+msgid "updates available"
+msgstr "atualizações disponíveis"
+
+msgid "updates available — open the Updates tab to install"
+msgstr "atualizações disponíveis — abra a aba Atualizações para instalar"
+
+msgid "System Update"
+msgstr "Atualização do Sistema"
+
+msgid "Locked"
+msgstr "Bloqueado"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Done"
+msgstr "Concluído"
+
+msgid "Running…"
+msgstr "Executando…"
+
+msgid "Processing…"
+msgstr "Processando…"
+
+msgid "Cancelling…"
+msgstr "Cancelando…"
+
+msgid "Waiting for output…"
+msgstr "Aguardando saída…"
+
+msgid "Finished successfully"
+msgstr "Concluído com sucesso"
+
+msgid "Failed or cancelled"
+msgstr "Falhou ou foi cancelado"
+
+msgid "Failed to start"
+msgstr "Falha ao iniciar"
+
+msgid "Process exited with errors"
+msgstr "Processo encerrado com erros"
+
+msgid "Confirm Uninstall"
+msgstr "Confirmar Desinstalação"
+
+msgid "Are you sure you want to uninstall"
+msgstr "Tem certeza que deseja desinstalar"
+
+msgid "Search packages"
+msgstr "Pesquisar pacotes"
+
+msgid "Type at least two characters to search."
+msgstr "Digite pelo menos dois caracteres para pesquisar."
+
+msgid "The query failed."
+msgstr "A consulta falhou."
+
+msgid "packages"
+msgstr "pacotes"
+
+msgid "Install Android App"
+msgstr "Instalar App Android"
+
+msgid "Install the required runtime above before installing apps in this category."
+msgstr "Instale a camada de compatibilidade acima antes de instalar apps desta categoria."
