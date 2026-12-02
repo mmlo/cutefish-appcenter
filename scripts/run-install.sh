@@ -459,6 +459,18 @@ PY
         fi
         ;;
 
+    update-pkg)
+        valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
+        case "$ARG2" in
+            pacman)  pacman_install "$ARG3" ;;
+            aur)     aur_install "$ARG3" ;;
+            npm)     sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$ARG3@latest" ;;
+            android) "$EXTRAS/waydroid-helper.sh" update "$ARG3" ;;
+            windows) "$EXTRAS/wine-helper.sh" update "$ARG3" ;;
+            *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+        esac
+        ;;
+
     update-aur)
         valid_pkg_name "$ARG2" || { echo "Invalid package name: $ARG2" >&2; exit 1; }
         yay -S --noconfirm --sudoflags -n "$ARG2"
