@@ -1,0 +1,52 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Soft outer shadow matching Cutefish native app icons -->
+    <filter id="cardShadow" x="0" y="0" width="64" height="64" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.6" flood-color="#0B1F44" flood-opacity="0.22"/>
+    </filter>
+    <!-- Vibrant ocean-to-royal blue Cutefish gradient -->
+    <linearGradient id="bgGrad" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <!-- Subtle top glass sheen -->
+    <linearGradient id="topSheen" x1="32" y1="4" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+    <!-- Frosted white shopping bag fill -->
+    <linearGradient id="bagGrad" x1="32" y1="22" x2="32" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.92"/>
+    </linearGradient>
+    <!-- Soft shadow under the bag -->
+    <filter id="bagShadow" x="12" y="12" width="40" height="42" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#0F2C6B" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+
+  <!-- Official Cutefish super-ellipse squircle (4..60) -->
+  <g filter="url(#cardShadow)">
+    <path d="M23.88 4H40.12C41.435 4 42.75 4 44.065 4.052C45.38 4.104 46.694 4.207 48.009 4.423C49.324 4.639 50.639 4.964 51.954 5.51C53.269 6.055 54.584 6.786 55.899 8.101C57.214 9.416 57.945 10.731 58.49 12.046C59.036 13.361 59.361 14.676 59.577 15.991C59.793 17.306 59.896 18.62 59.948 19.935C60 21.25 60 22.565 60 23.88V40.12C60 41.435 60 42.75 59.948 44.065C59.896 45.38 59.793 46.694 59.577 48.009C59.361 49.324 59.036 50.639 58.49 51.954C57.945 53.269 57.214 54.584 55.899 55.899C54.584 57.214 53.269 57.945 51.954 58.49C50.639 59.036 49.324 59.361 48.009 59.577C46.694 59.793 45.38 59.896 44.065 59.948C42.75 60 41.435 60 40.12 60H23.88C22.565 60 21.25 60 19.935 59.948C18.62 59.896 17.306 59.793 15.991 59.577C14.676 59.361 13.361 59.036 12.046 58.49C10.731 57.945 9.416 57.214 8.101 55.899C6.786 54.584 6.055 53.269 5.51 51.954C4.964 50.639 4.639 49.324 4.423 48.009C4.207 46.694 4.104 45.38 4.052 44.065C4 42.75 4 41.435 4 40.12V23.88C4 22.565 4 21.25 4.052 19.935C4.104 18.62 4.207 17.306 4.423 15.991C4.639 14.676 4.964 13.361 5.51 12.046C6.055 10.731 6.786 9.416 8.101 8.101C9.416 6.786 10.731 6.055 12.046 5.51C13.361 4.964 14.676 4.639 15.991 4.423C17.306 4.207 18.62 4.104 19.935 4.052C21.25 4 22.565 4 23.88 4Z" fill="url(#bgGrad)"/>
+    <!-- Top glass sheen overlay -->
+    <path d="M23.88 4H40.12C48.5 4 54.5 5.8 57.5 10.5C58.8 12.6 59.5 15.4 59.8 19.2C52 24.5 42.5 27.5 32 27.5C21.5 27.5 12 24.5 4.2 19.2C4.5 15.4 5.2 12.6 6.5 10.5C9.5 5.8 15.5 4 23.88 4Z" fill="url(#topSheen)"/>
+    <!-- Inner subtle highlight border matching exact squircle -->
+    <path d="M23.88 4H40.12C41.435 4 42.75 4 44.065 4.052C45.38 4.104 46.694 4.207 48.009 4.423C49.324 4.639 50.639 4.964 51.954 5.51C53.269 6.055 54.584 6.786 55.899 8.101C57.214 9.416 57.945 10.731 58.49 12.046C59.036 13.361 59.361 14.676 59.577 15.991C59.793 17.306 59.896 18.62 59.948 19.935C60 21.25 60 22.565 60 23.88V40.12C60 41.435 60 42.75 59.948 44.065C59.896 45.38 59.793 46.694 59.577 48.009C59.361 49.324 59.036 50.639 58.49 51.954C57.945 53.269 57.214 54.584 55.899 55.899C54.584 57.214 53.269 57.945 51.954 58.49C50.639 59.036 49.324 59.361 48.009 59.577C46.694 59.793 45.38 59.896 44.065 59.948C42.75 60 41.435 60 40.12 60H23.88C22.565 60 21.25 60 19.935 59.948C18.62 59.896 17.306 59.793 15.991 59.577C14.676 59.361 13.361 59.036 12.046 58.49C10.731 57.945 9.416 57.214 8.101 55.899C6.786 54.584 6.055 53.269 5.51 51.954C4.964 50.639 4.639 49.324 4.423 48.009C4.207 46.694 4.104 45.38 4.052 44.065C4 42.75 4 41.435 4 40.12V23.88C4 22.565 4 21.25 4.052 19.935C4.104 18.62 4.207 17.306 4.423 15.991C4.639 14.676 4.964 13.361 5.51 12.046C6.055 10.731 6.786 9.416 8.101 8.101C9.416 6.786 10.731 6.055 12.046 5.51C13.361 4.964 14.676 4.639 15.991 4.423C17.306 4.207 18.62 4.104 19.935 4.052C21.25 4 22.565 4 23.88 4Z" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.9"/>
+  </g>
+
+  <!-- Minimalist App Store Bag + Download Arrow -->
+  <g filter="url(#bagShadow)">
+    <!-- Handle arch -->
+    <path d="M24.5 23.5V20.5C24.5 16.358 27.858 13 32 13C36.142 13 39.5 16.358 39.5 20.5V23.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- Rounded bag body -->
+    <rect x="16.5" y="22.5" width="31" height="26.5" rx="6.5" fill="url(#bagGrad)"/>
+    <!-- Handle anchor dots -->
+    <circle cx="24.5" cy="27.2" r="1.7" fill="#2563EB" fill-opacity="0.32"/>
+    <circle cx="39.5" cy="27.2" r="1.7" fill="#2563EB" fill-opacity="0.32"/>
+    <!-- Clean centered download arrow inside bag with balanced spacing -->
+    <path d="M32 28.2V38.8" stroke="#2563EB" stroke-width="3.1" stroke-linecap="round"/>
+    <path d="M26.8 34.3L32 39.5L37.2 34.3" stroke="#2563EB" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25.8 44.2H38.2" stroke="#0EA5E9" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+</svg>

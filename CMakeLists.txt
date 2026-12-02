@@ -38,6 +38,8 @@ install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 cutefish_add_translations(cutefish-appcenter SOURCES src DESKTOP_FILES cutefish-appcenter.desktop)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-appcenter.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES icons/cutefish-appcenter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(FILES icons/cutefish-appcenter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/Cutefish/apps/scalable)
 
 install(FILES catalog/apps.json DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-appcenter/catalog)
 install(DIRECTORY catalog/icons DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-appcenter)
