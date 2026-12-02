@@ -125,3 +125,9 @@ msgstr "Instalar App Android"
 
 msgid "Install the required runtime above before installing apps in this category."
 msgstr "Instale a camada de compatibilidade acima antes de instalar apps desta categoria."
+
+msgid "About App Center"
+msgstr "Sobre a Central de Aplicativos"
+
+msgid "Cutefish OS (Arch Linux) — Beta 1\nArch Linux port & App Center by @mmlo"
+msgstr "Cutefish OS (Arch Linux) — Beta 1\nPort Arch Linux e Central de Aplicativos por @mmlo"

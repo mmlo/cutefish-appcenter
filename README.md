@@ -22,3 +22,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
+
+---
+
+<sub>Maintained by [`@mmlo`](https://github.com/mmlo) for [Cutefish OS (Arch Linux)](https://github.com/mmlo/cutefish-arch).</sub>

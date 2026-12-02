@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace cutefish::ui {
+class AboutDialog;
 class Label;
 class ScrollView;
 class TabBar;
@@ -54,6 +55,7 @@ private:
 
     void buildCurated();
     void showTab(int index);
+    void showAbout();
     void refreshCurated();
     void syncCatalog();
     void onUpdatesAvailable(std::unordered_map<std::string, std::string> updates);
@@ -73,6 +75,7 @@ private:
     std::unique_ptr<InstalledChecker> m_checker;
     std::unique_ptr<CatalogSyncer> m_catalogSyncer;
     std::unique_ptr<InstallDialog> m_apkDialog;
+    std::unique_ptr<cutefish::ui::AboutDialog> m_about;
 };
 
 } // namespace appcenter

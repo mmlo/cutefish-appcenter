@@ -22,10 +22,12 @@
 #include "base/process.h"
 #include "base/settings.h"
 #include "base/timer.h"
+#include "ui/about_dialog.h"
 #include "ui/application.h"
 #include "ui/button.h"
 #include "ui/cell_layout.h"
 #include "ui/dialog_window.h"
+#include "ui/header_button.h"
 #include "ui/image_view.h"
 #include "ui/keys.h"
 #include "ui/label.h"
@@ -1425,15 +1427,19 @@ private:
     std::unique_ptr<InstallDialog> m_dialog;
 };
 
-// ─── Header title bar inside WindowHeader ───
+// ─── Header title bar inside WindowHeader (title + subtle About button on the right) ───
 class HeaderTitle : public View
 {
 public:
-    explicit HeaderTitle(std::string title)
+    explicit HeaderTitle(std::string title, std::function<void()> onAbout)
     {
         m_label = addChild<Label>(std::move(title));
         m_label->setFontSize(metrics::points(metrics::headerTitlePointSize));
         m_label->setWeight(600);
+
+        m_aboutBtn = addChild<HeaderButton>("menu", 32);
+        m_aboutBtn->setToolTip(tr("About App Center"));
+        m_aboutBtn->onClicked = std::move(onAbout);
     }
 
 protected:
@@ -1442,13 +1448,21 @@ protected:
         const Theme& theme = Theme::current();
         const Window* win = window();
         m_label->setColor(!win || win->isActive() ? theme.text : theme.disabledText);
+        const double w = geometry().width;
+        const double h = geometry().height;
+        const double btnSize = 32.0;
+        const double btnX = std::max(0.0, w - btnSize - 6.0);
+        const double btnY = std::max(0.0, (h - btnSize) / 2.0);
+        m_aboutBtn->setGeometry({btnX, btnY, btnSize, btnSize});
+
         const SizeF hint = m_label->sizeHint();
-        const double y = std::max(0.0, (geometry().height - hint.height) / 2.0);
-        m_label->setGeometry({8.0, y, std::max(0.0, geometry().width - 16.0), hint.height});
+        const double y = std::max(0.0, (h - hint.height) / 2.0);
+        m_label->setGeometry({8.0, y, std::max(0.0, btnX - 16.0), hint.height});
     }
 
 private:
     Label* m_label = nullptr;
+    HeaderButton* m_aboutBtn = nullptr;
 };
 
 // ─── Scrollable wrapper for the Apps catalog column ───
@@ -1487,11 +1501,11 @@ protected:
 class AppCenterRoot : public View
 {
 public:
-    AppCenterRoot()
+    explicit AppCenterRoot(std::function<void()> onAbout)
     {
         header = addChild<WindowHeader>(kHeaderHeight);
         header->setButtonsCentered(true);
-        header->setContent<HeaderTitle>(tr("App Center"));
+        header->setContent<HeaderTitle>(tr("App Center"), std::move(onAbout));
 
         tabBar = addChild<TabBar>(std::vector<std::string>{
             tr("Apps"), tr("Updates"), tr("Installed"), tr("Pacman"), tr("AUR")});
@@ -1537,7 +1551,7 @@ AppCenterWindow::AppCenterWindow()
     m_window->resize({940, 680});
     m_window->setRestoreId("cutefish-appcenter");
 
-    auto rootPtr = std::make_unique<AppCenterRoot>();
+    auto rootPtr = std::make_unique<AppCenterRoot>([this] { showAbout(); });
     auto* root = rootPtr.get();
     m_window->setContentView(std::move(rootPtr));
     m_tabBar = root->tabBar;
@@ -1774,6 +1788,19 @@ void AppCenterWindow::showTab(int index)
         if (m_tabs[i])
             m_tabs[i]->setVisible(i == index);
     }
+}
+
+void AppCenterWindow::showAbout()
+{
+    if (!m_about) {
+        m_about = std::make_unique<AboutDialog>(m_window.get());
+        m_about->setName(tr("App Center"));
+        m_about->setDescription(
+            tr("Cutefish OS (Arch Linux) — Beta 1\nArch Linux port & App Center by @mmlo"));
+        m_about->setIconSource("cutefish-appcenter");
+        m_about->setLink("https://github.com/mmlo/cutefish-appcenter");
+    }
+    m_about->show();
 }
 
 } // namespace appcenter
