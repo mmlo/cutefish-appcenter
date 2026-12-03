@@ -16,7 +16,7 @@ STATE_DIR="$HOME/.local/share/cutefish-macos"
 STATE_FILE="$STATE_DIR/installed.json"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/cutefish/appcenter"
 RAW_INDEX="$CACHE_DIR/brew-casks-raw.json"
-COMPACT_INDEX="$CACHE_DIR/brew-casks-index.json"
+COMPACT_INDEX="$CACHE_DIR/brew-casks-index-v2.json"
 ETAG_FILE="$CACHE_DIR/brew-casks.etag"
 CASK_API_ALL="https://formulae.brew.sh/api/cask.json"
 CASK_API_ONE="https://formulae.brew.sh/api/cask"
@@ -79,7 +79,8 @@ build_compact_index() {
 import json, os, sys
 
 raw_path, out_path = sys.argv[1], sys.argv[2]
-INTEL_PREF = ("tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur", "catalina")
+INTEL_NEWEST = ("golden_gate", "tahoe")
+INTEL_FALLBACK = ("golden_gate", "tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur", "catalina")
 
 def is_arm64_only(dep):
     if not isinstance(dep, dict):
@@ -96,18 +97,43 @@ def is_arm64_only(dep):
             return True
     return False
 
+def url_looks_arm64(url):
+    if not isinstance(url, str):
+        return False
+    u = url.lower()
+    return (any(t in u for t in ("arm64", "aarch64", "apple-silicon", "apple_silicon", "applesilicon"))
+            and not any(t in u for t in ("universal", "x86_64", "x64", "intel")))
+
+def merge_variation(cask, v):
+    merged = dict(cask)
+    for k in ("url", "version", "sha256", "artifacts", "depends_on"):
+        if k in v:
+            merged[k] = v[k]
+    return merged
+
 def pick_intel_variation(cask):
     variations = cask.get("variations") or {}
     if not isinstance(variations, dict) or not variations:
         return cask
-    for rel in INTEL_PREF:
+    # 1. On newest macOS releases, only apply an Intel override if it actually
+    #    differs from arm64_<rel> (i.e. split-arch cask, NOT a legacy OS downgrade).
+    for rel in INTEL_NEWEST:
         v = variations.get(rel)
-        if isinstance(v, dict):
-            merged = dict(cask)
-            for k in ("url", "version", "sha256", "artifacts", "depends_on"):
-                if k in v:
-                    merged[k] = v[k]
-            return merged
+        if not isinstance(v, dict):
+            continue
+        arm_v = variations.get("arm64_" + rel)
+        if isinstance(arm_v, dict) and arm_v.get("url") == v.get("url") and arm_v.get("version") == v.get("version"):
+            continue
+        return merge_variation(cask, v)
+    # 2. Only fall back to older macOS releases if top-level is ARM64-only.
+    if is_arm64_only(cask.get("depends_on")) or url_looks_arm64(cask.get("url")):
+        for rel in INTEL_FALLBACK:
+            v = variations.get(rel)
+            if not isinstance(v, dict):
+                continue
+            cand = merge_variation(cask, v)
+            if not is_arm64_only(cand.get("depends_on")) and not url_looks_arm64(cand.get("url")):
+                return cand
     return cask
 
 def extract_targets(artifacts):
@@ -143,7 +169,7 @@ for c in casks:
     if not tok or tok.startswith("font-"):
         continue
     eff = pick_intel_variation(c)
-    if is_arm64_only(eff.get("depends_on")):
+    if is_arm64_only(eff.get("depends_on")) or url_looks_arm64(eff.get("url")):
         continue
     url = eff.get("url") or ""
     if not isinstance(url, str) or not url.startswith(("http://", "https://")):
@@ -273,7 +299,32 @@ PY
 import glob, json, os, plistlib, shutil, struct, subprocess, sys, tempfile, time, urllib.parse
 
 token, api_base, state_path, apps_dir, hdiutil, pkg_installer = sys.argv[1:7]
-INTEL_PREF = ("tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur", "catalina")
+INTEL_NEWEST = ("golden_gate", "tahoe")
+INTEL_FALLBACK = ("golden_gate", "tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur", "catalina")
+
+def is_arm64_only(dep):
+    if not isinstance(dep, dict):
+        return False
+    arch = dep.get("arch")
+    if isinstance(arch, list) and arch:
+        types = {a["type"] if isinstance(a, dict) else a for a in arch if a}
+        if types and "intel" not in types and "x86_64" not in types:
+            return True
+    return False
+
+def url_looks_arm64(url):
+    if not isinstance(url, str):
+        return False
+    u = url.lower()
+    return (any(t in u for t in ("arm64", "aarch64", "apple-silicon", "apple_silicon", "applesilicon"))
+            and not any(t in u for t in ("universal", "x86_64", "x64", "intel")))
+
+def merge_variation(cask, v):
+    merged = dict(cask)
+    for k in ("url", "version", "sha256", "artifacts", "depends_on"):
+        if k in v:
+            merged[k] = v[k]
+    return merged
 
 def run(cmd, check=True, capture=False):
     if capture:
@@ -289,16 +340,31 @@ if p.returncode != 0 or not p.stdout.strip():
 
 cask = json.loads(p.stdout)
 eff = dict(cask)
+picked_rel = None
 variations = cask.get("variations") or {}
-if isinstance(variations, dict):
-    for rel in INTEL_PREF:
+if isinstance(variations, dict) and variations:
+    for rel in INTEL_NEWEST:
         v = variations.get(rel)
-        if isinstance(v, dict):
-            for k in ("url", "version", "sha256", "artifacts", "depends_on"):
-                if k in v:
-                    eff[k] = v[k]
-            print(f"==> Selected Intel x86_64 compatible release ({rel}): v{eff.get('version')}")
-            break
+        if not isinstance(v, dict):
+            continue
+        arm_v = variations.get("arm64_" + rel)
+        if isinstance(arm_v, dict) and arm_v.get("url") == v.get("url") and arm_v.get("version") == v.get("version"):
+            continue
+        eff = merge_variation(cask, v)
+        picked_rel = rel
+        break
+    if picked_rel is None and (is_arm64_only(cask.get("depends_on")) or url_looks_arm64(cask.get("url"))):
+        for rel in INTEL_FALLBACK:
+            v = variations.get(rel)
+            if not isinstance(v, dict):
+                continue
+            cand = merge_variation(cask, v)
+            if not is_arm64_only(cand.get("depends_on")) and not url_looks_arm64(cand.get("url")):
+                eff = cand
+                picked_rel = rel
+                break
+if picked_rel:
+    print(f"==> Selected Intel x86_64 compatible release ({picked_rel}): v{eff.get('version')}")
 
 dep = eff.get("depends_on") or {}
 if isinstance(dep, dict):

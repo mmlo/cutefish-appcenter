@@ -777,13 +777,37 @@ def cmd_details(source, pkg_id, lang):
             if p.returncode == 0 and p.stdout.strip():
                 cask = json.loads(p.stdout)
                 eff = dict(cask)
-                for rel in ("tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur"):
-                    v = (cask.get("variations") or {}).get(rel)
-                    if isinstance(v, dict):
+                variations = cask.get("variations") or {}
+                picked = False
+                if isinstance(variations, dict) and variations:
+                    for rel in ("golden_gate", "tahoe"):
+                        v = variations.get(rel)
+                        if not isinstance(v, dict):
+                            continue
+                        arm_v = variations.get("arm64_" + rel)
+                        if isinstance(arm_v, dict) and arm_v.get("url") == v.get("url") and arm_v.get("version") == v.get("version"):
+                            continue
                         for k in ("url", "version", "artifacts"):
                             if k in v:
                                 eff[k] = v[k]
+                        picked = True
                         break
+                    u = str(cask.get("url") or "").lower()
+                    dep = cask.get("depends_on") or {}
+                    arch = dep.get("arch") if isinstance(dep, dict) else None
+                    arm_dep = (isinstance(arch, list) and bool(arch) and
+                               "intel" not in {a.get("type") if isinstance(a, dict) else a for a in arch} and
+                               "x86_64" not in {a.get("type") if isinstance(a, dict) else a for a in arch})
+                    arm_url = (any(t in u for t in ("arm64", "aarch64", "apple-silicon", "apple_silicon"))
+                               and not any(t in u for t in ("universal", "x86_64", "x64", "intel")))
+                    if not picked and (arm_dep or arm_url):
+                        for rel in ("golden_gate", "tahoe", "sequoia", "sonoma", "ventura", "monterey", "big_sur"):
+                            v = variations.get(rel)
+                            if isinstance(v, dict):
+                                for k in ("url", "version", "artifacts"):
+                                    if k in v:
+                                        eff[k] = v[k]
+                                break
                 names = cask.get("name") or []
                 out["name"] = names[0] if names else tok
                 out["version"] = str(eff.get("version") or cask.get("version") or "")
