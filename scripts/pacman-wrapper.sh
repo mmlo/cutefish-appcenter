@@ -76,7 +76,14 @@ case "$ACTION" in
         ;;
     install)
         ensure_keyring
-        exec /usr/bin/pacman -Syu --needed --noconfirm "$@"
+        if [ -d /run/archiso/cowspace ]; then
+            # Live ISO runs on tmpfs RAM: avoid a full multi-GB system upgrade into RAM
+            # and reclaim downloaded package archives immediately after installation.
+            /usr/bin/pacman -Sy --needed --noconfirm "$@"
+            /usr/bin/rm -f /var/cache/pacman/pkg/*.pkg.tar.* 2>/dev/null || true
+        else
+            exec /usr/bin/pacman -Syu --needed --noconfirm "$@"
+        fi
         ;;
     remove)
         for pkg in "$@"; do

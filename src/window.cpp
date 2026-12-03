@@ -871,9 +871,8 @@ public:
         m_actionBtn->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
                                      .verticalAlignment = Alignment::Center});
         m_actionBtn->onClicked = [this] {
-            auto cb = m_onAction;
+            m_pendingAction = true;
             requestClose();
-            if (cb) cb();
         };
 
         // Loading / status indicator
@@ -927,6 +926,18 @@ public:
         };
         auto* closeBtn = buttons->addChild<DialogButton>(tr("Close"), true);
         closeBtn->onClicked = [this] { requestClose(); };
+
+        m_deferTimer = std::make_unique<base::Timer>(&Application::instance()->loop());
+        m_deferTimer->setSingleShot(true);
+        onClosed = [this] {
+            if (m_runner) m_runner->cancel();
+            if (m_pendingAction && m_onAction) {
+                m_pendingAction = false;
+                auto cb = m_onAction;
+                m_deferTimer->onTimeout = [cb = std::move(cb)] { cb(); };
+                m_deferTimer->start(std::chrono::milliseconds(0));
+            }
+        };
 
         // Kick off async metadata & screenshot fetch
         if (m_source == "pacman" || m_source == "extra" || m_source == "core"
@@ -1052,6 +1063,8 @@ private:
     DialogButton* m_webBtn = nullptr;
     std::vector<std::string> m_screenshots;
     int m_shotIdx = 0;
+    bool m_pendingAction = false;
+    std::unique_ptr<base::Timer> m_deferTimer;
     std::unique_ptr<CommandRunner> m_runner;
     std::unique_ptr<CommandRunner> m_openRunner;
 };
@@ -1117,7 +1130,6 @@ private:
             m_window, src, pkg, m_app.name, "",
             m_app.summary.get(), m_app.description.get(), iconPath(m_app.icon),
             m_installed, !m_locked, btnText, [this] { run(); });
-        m_detailsDialog->onClosed = [this] { m_detailsDialog.reset(); };
         m_detailsDialog->show();
     }
     static std::string iconBasename(const std::string& url)
@@ -1170,11 +1182,17 @@ private:
         }
 
         if (m_installed) {
+            if (!m_confirmTimer) {
+                m_confirmTimer = std::make_unique<base::Timer>(&Application::instance()->loop());
+                m_confirmTimer->setSingleShot(true);
+            }
+            m_confirmDialog.reset();
             m_confirmDialog = std::make_unique<ConfirmDialog>(m_window, m_app.name);
             m_confirmDialog->onResult = [this](bool confirmed) {
-                m_confirmDialog.reset();
-                if (confirmed)
-                    doInstallAction();
+                if (confirmed) {
+                    m_confirmTimer->onTimeout = [this] { doInstallAction(); };
+                    m_confirmTimer->start(std::chrono::milliseconds(0));
+                }
             };
             m_confirmDialog->show();
             return;
@@ -1257,6 +1275,7 @@ private:
     Button* m_button = nullptr;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
+    std::unique_ptr<base::Timer> m_confirmTimer;
     std::unique_ptr<AppDetailsDialog> m_detailsDialog;
     std::function<void()> m_onUpdated;
     std::function<void()> m_onStateChanged;
@@ -1293,14 +1312,19 @@ public:
         m_button = addContent<Button>();
         m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
         m_button->onClicked = [this] { run(); };
-        onClicked = [this] { openDetails(); };
+        onClicked = [this] {
+            if (onOpenDetails) onOpenDetails();
+        };
     }
 
-    void setPackage(const Package& package, bool aur, std::function<void(bool)> onChanged)
+    void setPackage(const Package& package, bool aur,
+                    std::function<void(bool)> onChanged,
+                    std::function<void()> onDetails = {})
     {
         m_package = package;
         m_aur = aur;
         this->onChanged = std::move(onChanged);
+        this->onOpenDetails = std::move(onDetails);
         m_icon->setSource(effectiveIconPath(package.iconPath));
         m_name->setText(package.name);
         const std::string repoLabel = (package.repository == "android") ? "Android (Waydroid)"
@@ -1313,7 +1337,10 @@ public:
         refresh();
     }
 
+    void triggerAction() { run(); }
+
     std::function<void(bool)> onChanged;
+    std::function<void()> onOpenDetails;
 
 private:
     std::string canonicalId() const
@@ -1326,28 +1353,6 @@ private:
         return (m_package.repository != "android" && m_package.repository != "windows"
                 && m_package.repository != "macos")
             && isProtected(canonicalId());
-    }
-
-    void openDetails()
-    {
-        if (m_dialogOpen) return;
-        const std::string id = canonicalId();
-        const std::string src = (m_package.repository == "macos")   ? "macos"
-                              : (m_package.repository == "android") ? "android"
-                              : (m_package.repository == "windows") ? "windows"
-                              : m_aur                               ? "aur"
-                                                                    : "pacman";
-        const bool prot = isSystemProtected();
-        const std::string btnText = prot ? std::string(tr("System"))
-                                         : (m_package.installed ? std::string(tr("Uninstall"))
-                                                                : std::string(tr("Install")));
-        m_detailsDialog.reset();
-        m_detailsDialog = std::make_unique<AppDetailsDialog>(
-            m_window, src, id, m_package.name, m_package.version,
-            m_package.description, m_package.description, m_package.iconPath,
-            m_package.installed, !prot, btnText, [this] { run(); });
-        m_detailsDialog->onClosed = [this] { m_detailsDialog.reset(); };
-        m_detailsDialog->show();
     }
 
     void refresh()
@@ -1368,11 +1373,17 @@ private:
         if (m_dialogOpen) return;
 
         if (m_package.installed) {
+            if (!m_confirmTimer) {
+                m_confirmTimer = std::make_unique<base::Timer>(&Application::instance()->loop());
+                m_confirmTimer->setSingleShot(true);
+            }
+            m_confirmDialog.reset();
             m_confirmDialog = std::make_unique<ConfirmDialog>(m_window, m_package.name);
             m_confirmDialog->onResult = [this](bool confirmed) {
-                m_confirmDialog.reset();
-                if (confirmed)
-                    doInstallAction();
+                if (confirmed) {
+                    m_confirmTimer->onTimeout = [this] { doInstallAction(); };
+                    m_confirmTimer->start(std::chrono::milliseconds(0));
+                }
             };
             m_confirmDialog->show();
             return;
@@ -1438,7 +1449,7 @@ private:
     bool m_dialogOpen = false;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
-    std::unique_ptr<AppDetailsDialog> m_detailsDialog;
+    std::unique_ptr<base::Timer> m_confirmTimer;
 };
 
 enum class PackageTabMode { Installed, Pacman, Aur, MacOS };
@@ -1515,8 +1526,10 @@ public:
         m_list->createItem = [this] { return std::make_unique<PackageRow>(m_window); };
         m_list->bindItem = [this](View* item, size_t row) {
             if (row < m_packages.size()) {
-                static_cast<PackageRow*>(item)->setPackage(
-                    m_packages[row], m_mode == PackageTabMode::Aur, [this, row](bool nowInstalled) {
+                auto* pkgRow = static_cast<PackageRow*>(item);
+                pkgRow->setPackage(
+                    m_packages[row], m_mode == PackageTabMode::Aur,
+                    [this, row](bool nowInstalled) {
                         if (m_mode == PackageTabMode::Installed) {
                             m_cacheLoaded = false;
                             query();
@@ -1525,7 +1538,8 @@ public:
                                 m_packages[row].installed = nowInstalled;
                             m_list->reload();
                         }
-                    });
+                    },
+                    [this, row] { openDetailsForRow(row); });
             }
         };
 
@@ -1687,6 +1701,99 @@ private:
         m_list->reload();
     }
 
+    void openDetailsForRow(size_t row)
+    {
+        if (row >= m_packages.size()) return;
+        const Package pkg = m_packages[row];
+        const std::string id = pkg.id.empty() ? pkg.name : pkg.id;
+        const std::string src = (pkg.repository == "macos")   ? "macos"
+                              : (pkg.repository == "android") ? "android"
+                              : (pkg.repository == "windows") ? "windows"
+                              : (m_mode == PackageTabMode::Aur) ? "aur"
+                                                                : "pacman";
+        const bool prot = (pkg.repository != "android" && pkg.repository != "windows"
+                           && pkg.repository != "macos")
+                       && isProtected(id);
+        const std::string btnText = prot ? std::string(tr("System"))
+                                         : (pkg.installed ? std::string(tr("Uninstall"))
+                                                          : std::string(tr("Install")));
+        m_detailsDialog.reset();
+        m_detailsDialog = std::make_unique<AppDetailsDialog>(
+            m_window, src, id, pkg.name, pkg.version,
+            pkg.description, pkg.description, pkg.iconPath,
+            pkg.installed, !prot, btnText,
+            [this, pkg, id] { runActionForPackage(pkg, id); });
+        m_detailsDialog->show();
+    }
+
+    void runActionForPackage(const Package& pkg, const std::string& targetId)
+    {
+        if (pkg.installed) {
+            if (!m_confirmTimer) {
+                m_confirmTimer = std::make_unique<base::Timer>(&Application::instance()->loop());
+                m_confirmTimer->setSingleShot(true);
+            }
+            m_confirmDialog.reset();
+            m_confirmDialog = std::make_unique<ConfirmDialog>(m_window, pkg.name);
+            m_confirmDialog->onResult = [this, pkg, targetId](bool confirmed) {
+                if (confirmed) {
+                    m_confirmTimer->onTimeout = [this, pkg, targetId] {
+                        executePackageInstall(pkg, targetId);
+                    };
+                    m_confirmTimer->start(std::chrono::milliseconds(0));
+                }
+            };
+            m_confirmDialog->show();
+            return;
+        }
+        executePackageInstall(pkg, targetId);
+    }
+
+    void executePackageInstall(const Package& pkg, const std::string& targetId)
+    {
+        const bool wasInstalled = pkg.installed;
+        m_installDialog.reset();
+        m_installDialog = std::make_unique<InstallDialog>(m_window, pkg.name);
+        std::string program;
+        std::vector<std::string> args;
+        if (wasInstalled && pkg.repository == "android") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"remove-pkg", "android", targetId};
+        } else if (wasInstalled && pkg.repository == "windows") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"remove-pkg", "windows", targetId};
+        } else if (wasInstalled && pkg.repository == "macos") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"remove-pkg", "macos", targetId};
+        } else if (wasInstalled) {
+            program = "/usr/bin/sudo";
+            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", targetId};
+        } else if (pkg.repository == "macos") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"install-pkg", "macos", targetId};
+        } else if (m_mode == PackageTabMode::Aur) {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"install-pkg", "aur", targetId};
+        } else {
+            program = "/usr/bin/sudo";
+            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "install", targetId};
+        }
+        m_installDialog->run(program, args, nullptr, [this, targetId, wasInstalled](bool ok) {
+            if (!ok) return;
+            if (m_mode == PackageTabMode::Installed) {
+                m_cacheLoaded = false;
+                query();
+            } else {
+                for (auto& p : m_packages) {
+                    const std::string pid = p.id.empty() ? p.name : p.id;
+                    if (pid == targetId)
+                        p.installed = !wasInstalled;
+                }
+                m_list->reload();
+            }
+        });
+    }
+
     Window& m_window;
     std::string m_title;
     PackageTabMode m_mode = PackageTabMode::Pacman;
@@ -1703,6 +1810,10 @@ private:
     Label* m_status = nullptr;
     std::unique_ptr<CommandRunner> m_runner;
     std::unique_ptr<base::Timer> m_debounce;
+    std::unique_ptr<AppDetailsDialog> m_detailsDialog;
+    std::unique_ptr<ConfirmDialog> m_confirmDialog;
+    std::unique_ptr<base::Timer> m_confirmTimer;
+    std::unique_ptr<InstallDialog> m_installDialog;
 };
 
 // ─── Updates tab: official Arch, AUR, npm, Android & Windows ───
