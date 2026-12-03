@@ -202,13 +202,31 @@ if os.path.isdir(apps_dir):
         pass
 
 if not q:
+    # Curated featured list prioritizing official cutefish.org/reef/apps tested apps
     FEATURED = [
-        "hex-fiend", "coteditor", "keka", "skim", "netnewswire",
-        "iina", "imageoptim", "cyberduck", "itsycal", "sequel-ace",
-        "tableplus", "bbedit", "vienna", "rectangle", "transmission",
+        ("ghostty",     "★ Platinum"),
+        ("netnewswire", "★ Platinum"),
+        ("keka",        "★ Gold"),
+        ("iina",        "★ Gold"),
+        ("hex-fiend",   "★ Verified"),
+        ("itsycal",     "★ Silver"),
+        ("sloth",       "★ Silver"),
+        ("telegram",    "★ Bronze"),
+        ("omnifocus",   "★ Bronze"),
+        ("skim",        ""),
+        ("imageoptim",  ""),
+        ("cyberduck",   ""),
+        ("rectangle",   ""),
+        ("transmission",""),
     ]
     by_tok = {c["t"]: c for c in casks}
-    results = [by_tok[t] for t in FEATURED if t in by_tok]
+    results = []
+    for tok, badge in FEATURED:
+        if tok in by_tok:
+            item = dict(by_tok[tok])
+            if badge:
+                item["d"] = f"[{badge}] {item['d']}" if item["d"] else f"[{badge}]"
+            results.append(item)
 else:
     matches = []
     for c in casks:
@@ -535,6 +553,20 @@ try:
 
     print(f"==> Successfully installed {display_name} ({version}) in {apps_dir}/{installed_names[0]}")
     print("    You can launch it from the Launcher or double-click it in /Applications.")
+
+    # Quick non-fatal Reef compatibility check so user immediately knows if any macOS symbols are missing
+    dest_first = os.path.join(apps_dir, installed_names[0])
+    chk = run(["/usr/bin/reef", "--list-missing", dest_first], check=False, capture=True)
+    summary_line = ""
+    for line in (chk.stdout + "\n" + chk.stderr).splitlines():
+        if "summary:" in line.lower():
+            summary_line = line.strip()
+            break
+    if chk.returncode == 0 and ("0 absent libraries, 0 strong symbols" in summary_line or not summary_line):
+        print("==> Reef compatibility check: OK (all required macOS symbols available)")
+    elif summary_line:
+        print(f"==> Reef 0.1 compatibility notice: {summary_line}")
+        print("    Note: Some macOS APIs used by this app may not be supported in Reef 0.1 yet.")
 finally:
     if mount_point and os.path.isfile(hdiutil):
         subprocess.run([hdiutil, "detach", mount_point], capture_output=True)

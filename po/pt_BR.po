@@ -36,6 +36,9 @@ msgstr "Digite pelo menos dois caracteres para pesquisar no Homebrew Cask (roda 
 msgid "Loading Homebrew Cask catalog…"
 msgstr "Carregando catálogo do Homebrew Cask…"
 
+msgid "featured apps · type above to search 3,900+ Homebrew Cask apps"
+msgstr "destaques · digite acima para pesquisar em 3.900+ apps do Homebrew Cask"
+
 msgid "All"
 msgstr "Todos"
 

@@ -996,7 +996,7 @@ public:
         m_button->onClicked = [this] { run(); };
     }
 
-    void setPackage(const Package& package, bool aur, std::function<void()> onChanged)
+    void setPackage(const Package& package, bool aur, std::function<void(bool)> onChanged)
     {
         m_package = package;
         m_aur = aur;
@@ -1012,7 +1012,7 @@ public:
         refresh();
     }
 
-    std::function<void()> onChanged;
+    std::function<void(bool)> onChanged;
 
 private:
     void refresh()
@@ -1061,7 +1061,7 @@ private:
         m_dialog->onClosed = [this] {
             m_dialogOpen = false;
             refresh();
-            if (onChanged) onChanged();
+            if (onChanged) onChanged(m_package.installed);
         };
 
         std::string program;
@@ -1092,7 +1092,7 @@ private:
             if (ok)
                 m_package.installed = !wasInstalled;
             refresh();
-            if (onChanged) onChanged();
+            if (onChanged) onChanged(m_package.installed);
         });
     }
 
@@ -1154,11 +1154,13 @@ public:
         m_list->bindItem = [this](View* item, size_t row) {
             if (row < m_packages.size()) {
                 static_cast<PackageRow*>(item)->setPackage(
-                    m_packages[row], m_mode == PackageTabMode::Aur, [this] {
+                    m_packages[row], m_mode == PackageTabMode::Aur, [this, row](bool nowInstalled) {
                         if (m_mode == PackageTabMode::Installed) {
                             m_cacheLoaded = false;
                             query();
                         } else {
+                            if (row < m_packages.size())
+                                m_packages[row].installed = nowInstalled;
                             m_list->reload();
                         }
                     });
@@ -1296,7 +1298,13 @@ private:
     void present(std::vector<Package> packages)
     {
         m_packages = std::move(packages);
-        m_status->setText(std::to_string(m_packages.size()) + " " + tr("packages"));
+        if (m_mode == PackageTabMode::MacOS && m_search->text().empty()) {
+            m_status->setText(
+                std::to_string(m_packages.size()) + " "
+                + tr("featured apps · type above to search 3,900+ Homebrew Cask apps"));
+        } else {
+            m_status->setText(std::to_string(m_packages.size()) + " " + tr("packages"));
+        }
         m_list->setRowCount(m_packages.size());
         m_list->reload();
     }
