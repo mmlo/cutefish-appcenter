@@ -231,6 +231,23 @@ static bool reefInstalledFast()
     return std::filesystem::exists("/usr/bin/reef", ec);
 }
 
+static std::string localeCode()
+{
+    return isPortugueseLocale() ? "pt" : "en";
+}
+
+static std::string effectiveIconPath(const std::string& path)
+{
+    std::error_code ec;
+    if (!path.empty() && std::filesystem::exists(path, ec))
+        return path;
+    static constexpr const char* kFallback =
+        "/usr/share/icons/Cutefish/mimetypes/scalable/package-x-generic.svg";
+    if (std::filesystem::exists(kFallback, ec))
+        return kFallback;
+    return {};
+}
+
 // ─── One query at a time per tab; runs off the UI thread ───
 class CommandRunner
 {
@@ -784,6 +801,261 @@ private:
     bool m_confirmed = false;
 };
 
+// ─── Rich App Details modal with icon, metadata, description & screenshot carousel ───
+class AppDetailsDialog : public FormDialog
+{
+public:
+    AppDetailsDialog(Window& parent,
+                     std::string source,
+                     std::string pkgId,
+                     std::string displayName,
+                     std::string version,
+                     std::string summary,
+                     std::string fallbackDescription,
+                     std::string initialIcon,
+                     bool installed,
+                     bool actionEnabled,
+                     std::string actionLabel,
+                     std::function<void()> onAction)
+        : FormDialog(parent, displayName, 680)
+        , m_source(std::move(source))
+        , m_pkgId(std::move(pkgId))
+        , m_fallbackDesc(std::move(fallbackDescription))
+        , m_onAction(std::move(onAction))
+    {
+        setFixedHeight(580);
+
+        // Header: 64x64 icon + title/version/badge + primary Install/Uninstall button
+        auto* headerRow = content()->addChild<RowLayout>();
+        headerRow->setSpacing(metrics::m);
+        headerRow->setLayoutHints({.fillWidth = true});
+
+        m_icon = headerRow->addChild<ImageView>(effectiveIconPath(initialIcon));
+        m_icon->setFillMode(ImageView::FillMode::PreserveAspectFit);
+        m_icon->setSourceSize({64, 64});
+        m_icon->setCornerRadius(14);
+        m_icon->setLayoutHints({.preferredWidth = 64, .preferredHeight = 64,
+                                .maximumWidth = 64, .maximumHeight = 64,
+                                .verticalAlignment = Alignment::Center});
+
+        auto* infoCol = headerRow->addChild<ColumnLayout>();
+        infoCol->setSpacing(4);
+        infoCol->setLayoutHints({.fillWidth = true, .verticalAlignment = Alignment::Center});
+
+        m_title = infoCol->addChild<Label>(displayName);
+        m_title->setFontSize(17);
+        m_title->setWeight(600);
+        m_title->setElide(Label::Elide::Right);
+        m_title->setLayoutHints({.fillWidth = true});
+
+        std::string sub = version;
+        if (!m_source.empty()) {
+            const std::string srcNice = (m_source == "macos") ? "macOS (Reef)"
+                                      : (m_source == "aur")   ? "AUR"
+                                      : (m_source == "android") ? "Android (Waydroid)"
+                                      : (m_source == "windows") ? "Windows (Wine)"
+                                                                : m_source;
+            sub = sub.empty() ? srcNice : (sub + "  ·  " + srcNice);
+        }
+        m_subtitle = infoCol->addChild<Label>(sub);
+        m_subtitle->setElide(Label::Elide::Right);
+        m_subtitle->setLayoutHints({.fillWidth = true});
+
+        m_meta = infoCol->addChild<Label>(m_pkgId);
+        m_meta->setElide(Label::Elide::Right);
+        m_meta->setLayoutHints({.fillWidth = true});
+
+        m_actionBtn = headerRow->addChild<Button>(
+            actionLabel.empty() ? (installed ? tr("Uninstall") : tr("Install")) : actionLabel);
+        m_actionBtn->setEnabled(actionEnabled);
+        m_actionBtn->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
+                                     .verticalAlignment = Alignment::Center});
+        m_actionBtn->onClicked = [this] {
+            auto cb = m_onAction;
+            requestClose();
+            if (cb) cb();
+        };
+
+        // Loading / status indicator
+        m_loadingLabel = content()->addChild<Label>(tr("Loading details and previews…"));
+        m_loadingLabel->setLayoutHints({.fillWidth = true});
+
+        // Screenshot carousel (hidden until screenshots arrive)
+        m_shotBox = content()->addChild<ColumnLayout>();
+        m_shotBox->setSpacing(metrics::xs);
+        m_shotBox->setLayoutHints({.fillWidth = true});
+        m_shotBox->setVisible(false);
+
+        m_shotView = m_shotBox->addChild<ImageView>();
+        m_shotView->setFillMode(ImageView::FillMode::PreserveAspectFit);
+        m_shotView->setSourceSize({620, 240});
+        m_shotView->setCornerRadius(10);
+        m_shotView->setLayoutHints({.fillWidth = true, .preferredHeight = 240, .maximumHeight = 240});
+
+        m_shotNav = m_shotBox->addChild<RowLayout>();
+        m_shotNav->setSpacing(metrics::s);
+        m_shotNav->setLayoutHints({.fillWidth = true});
+        m_shotNav->setVisible(false);
+
+        m_prevBtn = m_shotNav->addChild<Button>("◀");
+        m_prevBtn->setLayoutHints({.preferredWidth = 44, .maximumWidth = 44});
+        m_prevBtn->onClicked = [this] { stepShot(-1); };
+
+        m_shotCounter = m_shotNav->addChild<Label>();
+        m_shotCounter->setLayoutHints({.fillWidth = true, .verticalAlignment = Alignment::Center});
+
+        m_nextBtn = m_shotNav->addChild<Button>("▶");
+        m_nextBtn->setLayoutHints({.preferredWidth = 44, .maximumWidth = 44});
+        m_nextBtn->onClicked = [this] { stepShot(1); };
+
+        // Scrollable full description
+        m_desc = content()->addChild<TextArea>(
+            !m_fallbackDesc.empty() ? m_fallbackDesc : summary);
+        m_desc->setReadOnly(true);
+        m_desc->setWrapMode(TextArea::WrapMode::WordWrap);
+        m_desc->setFrameVisible(false);
+        m_desc->setLayoutHints({.fillWidth = true, .fillHeight = true, .minimumHeight = 110});
+
+        auto* buttons = addButtonRow();
+        m_webBtn = buttons->addChild<DialogButton>(tr("Website"));
+        m_webBtn->setVisible(false);
+        m_webBtn->onClicked = [this] {
+            if (!m_homepage.empty()) {
+                if (!m_openRunner) m_openRunner = std::make_unique<CommandRunner>();
+                m_openRunner->run("/usr/bin/xdg-open", {m_homepage});
+            }
+        };
+        auto* closeBtn = buttons->addChild<DialogButton>(tr("Close"), true);
+        closeBtn->onClicked = [this] { requestClose(); };
+
+        // Kick off async metadata & screenshot fetch
+        if (m_source == "pacman" || m_source == "extra" || m_source == "core"
+            || m_source == "multilib" || m_source == "installed"
+            || m_source == "aur" || m_source == "macos") {
+            m_runner = std::make_unique<CommandRunner>();
+            m_runner->onFinished = [this](const std::string& output, const std::string&, bool ok) {
+                m_loadingLabel->setVisible(false);
+                if (!ok || output.empty())
+                    return;
+                applyDetailsJson(output);
+            };
+            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh",
+                          {"app-details", m_source, m_pkgId, localeCode()});
+        } else {
+            m_loadingLabel->setVisible(false);
+        }
+    }
+
+private:
+    void stepShot(int delta)
+    {
+        if (m_screenshots.empty()) return;
+        const int n = static_cast<int>(m_screenshots.size());
+        m_shotIdx = (m_shotIdx + delta + n) % n;
+        m_shotView->setSource(m_screenshots[m_shotIdx]);
+        m_shotCounter->setText(
+            std::string(tr("Preview")) + " " + std::to_string(m_shotIdx + 1) + " / " + std::to_string(n));
+    }
+
+    void applyDetailsJson(const std::string& raw)
+    {
+        try {
+            const json d = json::parse(raw);
+            const std::string name = d.value("name", std::string());
+            if (!name.empty()) {
+                m_title->setText(name);
+                setTitle(name);
+            }
+            const std::string ver = d.value("version", std::string());
+            const std::string repo = d.value("repo_label", std::string());
+            const std::string badge = d.value("badge", std::string());
+            std::string sub = ver;
+            if (!repo.empty()) sub = sub.empty() ? repo : (sub + "  ·  " + repo);
+            if (!badge.empty()) sub = sub.empty() ? badge : (sub + "  ·  " + badge);
+            if (!sub.empty()) m_subtitle->setText(sub);
+
+            std::vector<std::string> metaParts;
+            if (!m_pkgId.empty()) metaParts.push_back(m_pkgId);
+            const std::string lic = d.value("license", std::string());
+            if (!lic.empty()) metaParts.push_back(lic);
+            const std::string sz = d.value("size", std::string());
+            if (!sz.empty()) metaParts.push_back(sz);
+            const std::string maint = d.value("maintainer", std::string());
+            if (!maint.empty()) metaParts.push_back(maint);
+            if (!metaParts.empty()) {
+                std::string joined;
+                for (size_t i = 0; i < metaParts.size(); ++i) {
+                    if (i) joined += "  ·  ";
+                    joined += metaParts[i];
+                }
+                m_meta->setText(joined);
+            }
+
+            const std::string ic = d.value("icon_path", std::string());
+            if (!ic.empty())
+                m_icon->setSource(effectiveIconPath(ic));
+
+            const std::string desc = d.value("description", std::string());
+            if (!desc.empty())
+                m_desc->setText(desc);
+
+            const std::string hp = d.value("homepage", std::string());
+            if (hp.rfind("https://", 0) == 0 || hp.rfind("http://", 0) == 0) {
+                m_homepage = hp;
+                m_webBtn->setVisible(true);
+            }
+
+            if (d.contains("screenshots") && d["screenshots"].is_array()) {
+                m_screenshots.clear();
+                std::error_code ec;
+                for (const auto& s : d["screenshots"]) {
+                    if (s.is_string()) {
+                        const std::string p = s.get<std::string>();
+                        if (!p.empty() && std::filesystem::exists(p, ec))
+                            m_screenshots.push_back(p);
+                    }
+                }
+                if (!m_screenshots.empty()) {
+                    m_shotIdx = 0;
+                    m_shotView->setSource(m_screenshots[0]);
+                    m_shotBox->setVisible(true);
+                    if (m_screenshots.size() > 1) {
+                        m_shotCounter->setText(
+                            std::string(tr("Preview")) + " 1 / " + std::to_string(m_screenshots.size()));
+                        m_shotNav->setVisible(true);
+                    }
+                }
+            }
+        } catch (...) {
+            // Ignore malformed JSON gracefully
+        }
+    }
+
+    std::string m_source;
+    std::string m_pkgId;
+    std::string m_fallbackDesc;
+    std::string m_homepage;
+    std::function<void()> m_onAction;
+    ImageView* m_icon = nullptr;
+    Label* m_title = nullptr;
+    Label* m_subtitle = nullptr;
+    Label* m_meta = nullptr;
+    Label* m_loadingLabel = nullptr;
+    Button* m_actionBtn = nullptr;
+    ColumnLayout* m_shotBox = nullptr;
+    ImageView* m_shotView = nullptr;
+    RowLayout* m_shotNav = nullptr;
+    Button* m_prevBtn = nullptr;
+    Button* m_nextBtn = nullptr;
+    Label* m_shotCounter = nullptr;
+    TextArea* m_desc = nullptr;
+    DialogButton* m_webBtn = nullptr;
+    std::vector<std::string> m_screenshots;
+    int m_shotIdx = 0;
+    std::unique_ptr<CommandRunner> m_runner;
+    std::unique_ptr<CommandRunner> m_openRunner;
+};
+
 class CuratedRow : public ListRow
 {
 public:
@@ -804,9 +1076,10 @@ public:
         , m_onUpdated(std::move(onUpdated))
         , m_onStateChanged(std::move(onStateChanged))
     {
-        setInteractive(false);
+        setInteractive(true);
+        setHighlightOnPress(true);
         setMinimumRowHeight(metrics::twoLineRowHeight);
-        auto icon = setLeading<ImageView>(iconPath(app.icon));
+        auto icon = setLeading<ImageView>(effectiveIconPath(iconPath(app.icon)));
         icon->setFillMode(ImageView::FillMode::PreserveAspectFit);
         icon->setSourceSize({36, 36});
         icon->setCornerRadius(8);
@@ -826,10 +1099,27 @@ public:
         m_button = addContent<Button>();
         m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
         m_button->onClicked = [this] { run(); };
+        onClicked = [this] { openDetails(); };
         refresh();
     }
 
 private:
+    void openDetails()
+    {
+        if (m_dialogOpen) return;
+        const std::string pkg = m_app.package.empty() ? m_app.key : m_app.package;
+        const std::string src = m_app.source.empty() ? "curated" : m_app.source;
+        const std::string btnText = m_locked ? std::string(tr("Locked"))
+                                  : (m_installed && !m_updateInfo.empty()) ? std::string(tr("Update"))
+                                  : (m_installed ? std::string(tr("Uninstall")) : std::string(tr("Install")));
+        m_detailsDialog.reset();
+        m_detailsDialog = std::make_unique<AppDetailsDialog>(
+            m_window, src, pkg, m_app.name, "",
+            m_app.summary.get(), m_app.description.get(), iconPath(m_app.icon),
+            m_installed, !m_locked, btnText, [this] { run(); });
+        m_detailsDialog->onClosed = [this] { m_detailsDialog.reset(); };
+        m_detailsDialog->show();
+    }
     static std::string iconBasename(const std::string& url)
     {
         const size_t slash = url.find_last_of('/');
@@ -967,6 +1257,7 @@ private:
     Button* m_button = nullptr;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
+    std::unique_ptr<AppDetailsDialog> m_detailsDialog;
     std::function<void()> m_onUpdated;
     std::function<void()> m_onStateChanged;
 };
@@ -977,8 +1268,16 @@ public:
     explicit PackageRow(Window& window)
         : m_window(window)
     {
-        setInteractive(false);
+        setInteractive(true);
+        setHighlightOnPress(true);
         setMinimumRowHeight(metrics::twoLineRowHeight);
+        m_icon = setLeading<ImageView>(effectiveIconPath({}));
+        m_icon->setFillMode(ImageView::FillMode::PreserveAspectFit);
+        m_icon->setSourceSize({36, 36});
+        m_icon->setCornerRadius(8);
+        m_icon->setLayoutHints({.preferredWidth = 36, .preferredHeight = 36,
+                                .maximumWidth = 36, .maximumHeight = 36});
+
         auto texts = addContent<ColumnLayout>();
         texts->setSpacing(metrics::textSpacing);
         texts->setLayoutHints({.fillWidth = true, .verticalAlignment = Alignment::Center});
@@ -994,6 +1293,7 @@ public:
         m_button = addContent<Button>();
         m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
         m_button->onClicked = [this] { run(); };
+        onClicked = [this] { openDetails(); };
     }
 
     void setPackage(const Package& package, bool aur, std::function<void(bool)> onChanged)
@@ -1001,6 +1301,7 @@ public:
         m_package = package;
         m_aur = aur;
         this->onChanged = std::move(onChanged);
+        m_icon->setSource(effectiveIconPath(package.iconPath));
         m_name->setText(package.name);
         const std::string repoLabel = (package.repository == "android") ? "Android (Waydroid)"
                                     : (package.repository == "windows") ? "Windows (Wine)"
@@ -1015,12 +1316,43 @@ public:
     std::function<void(bool)> onChanged;
 
 private:
+    std::string canonicalId() const
+    {
+        return m_package.id.empty() ? m_package.name : m_package.id;
+    }
+
+    bool isSystemProtected() const
+    {
+        return (m_package.repository != "android" && m_package.repository != "windows"
+                && m_package.repository != "macos")
+            && isProtected(canonicalId());
+    }
+
+    void openDetails()
+    {
+        if (m_dialogOpen) return;
+        const std::string id = canonicalId();
+        const std::string src = (m_package.repository == "macos")   ? "macos"
+                              : (m_package.repository == "android") ? "android"
+                              : (m_package.repository == "windows") ? "windows"
+                              : m_aur                               ? "aur"
+                                                                    : "pacman";
+        const bool prot = isSystemProtected();
+        const std::string btnText = prot ? std::string(tr("System"))
+                                         : (m_package.installed ? std::string(tr("Uninstall"))
+                                                                : std::string(tr("Install")));
+        m_detailsDialog.reset();
+        m_detailsDialog = std::make_unique<AppDetailsDialog>(
+            m_window, src, id, m_package.name, m_package.version,
+            m_package.description, m_package.description, m_package.iconPath,
+            m_package.installed, !prot, btnText, [this] { run(); });
+        m_detailsDialog->onClosed = [this] { m_detailsDialog.reset(); };
+        m_detailsDialog->show();
+    }
+
     void refresh()
     {
-        bool prot = (m_package.repository != "android" && m_package.repository != "windows"
-                     && m_package.repository != "macos")
-                 && isProtected(m_package.name);
-        if (prot) {
+        if (isSystemProtected()) {
             m_button->setText(tr("System"));
             m_button->setEnabled(false);
         } else {
@@ -1031,8 +1363,7 @@ private:
 
     void run()
     {
-        if (m_package.repository != "android" && m_package.repository != "windows"
-            && m_package.repository != "macos" && isProtected(m_package.name))
+        if (isSystemProtected())
             return;
         if (m_dialogOpen) return;
 
@@ -1055,7 +1386,7 @@ private:
         m_button->setEnabled(false);
         m_dialog.reset();
         m_dialog = std::make_unique<InstallDialog>(m_window, m_package.name);
-        const std::string targetId = m_package.id.empty() ? m_package.name : m_package.id;
+        const std::string targetId = canonicalId();
         const bool wasInstalled = m_package.installed;
 
         m_dialog->onClosed = [this] {
@@ -1077,16 +1408,16 @@ private:
             args = {"remove-pkg", "macos", targetId};
         } else if (wasInstalled) {
             program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", m_package.name};
+            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", targetId};
         } else if (m_package.repository == "macos") {
             program = "/usr/local/lib/cutefish-extras/run-install.sh";
             args = {"install-pkg", "macos", targetId};
         } else if (m_aur) {
             program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"install-pkg", "aur", m_package.name};
+            args = {"install-pkg", "aur", targetId};
         } else {
             program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "install", m_package.name};
+            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "install", targetId};
         }
         m_dialog->run(program, args, m_button, [this, wasInstalled](bool ok) {
             if (ok)
@@ -1099,6 +1430,7 @@ private:
     Window& m_window;
     Package m_package;
     bool m_aur = false;
+    ImageView* m_icon = nullptr;
     Label* m_name = nullptr;
     Label* m_detail = nullptr;
     Label* m_description = nullptr;
@@ -1106,6 +1438,7 @@ private:
     bool m_dialogOpen = false;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
+    std::unique_ptr<AppDetailsDialog> m_detailsDialog;
 };
 
 enum class PackageTabMode { Installed, Pacman, Aur, MacOS };
@@ -1121,12 +1454,16 @@ public:
         setSpacing(metrics::xs);
         m_search = addChild<cutefish::ui::SearchField>(
             m_mode == PackageTabMode::MacOS
-                ? tr("Search macOS apps (Homebrew Cask)")
-                : tr("Search packages"));
+                ? tr("Search 3,900+ macOS apps (Homebrew Cask)…")
+                : (m_mode == PackageTabMode::Aur
+                       ? tr("Search 90,000+ AUR packages…")
+                       : (m_mode == PackageTabMode::Pacman
+                              ? tr("Search official Arch Linux packages…")
+                              : tr("Filter installed apps and packages…"))));
         m_search->setLayoutHints({.fillWidth = true, .minimumWidth = 420});
         auto schedule = [this] {
             m_debounce->start(std::chrono::milliseconds(
-                m_mode == PackageTabMode::Installed ? 150 : 500));
+                m_mode == PackageTabMode::Installed ? 150 : 450));
         };
         m_search->onTextEdited = schedule;
         m_search->onTextChanged = schedule;
@@ -1144,6 +1481,31 @@ public:
                     present(applyFilters(m_cache, m_search->text()));
                 }
             };
+        } else {
+            // Explicit Featured header banner (only shown while search box is empty)
+            m_featuredBanner = addChild<Card>(Card::Style::Padded);
+            m_featuredBanner->setLayoutHints({.fillWidth = true});
+            auto* fCol = m_featuredBanner->addChild<ColumnLayout>();
+            fCol->setSpacing(3);
+            fCol->setLayoutHints({.fillWidth = true});
+
+            std::string fTitle, fSub;
+            if (m_mode == PackageTabMode::Pacman) {
+                fTitle = tr("★ Featured — Official Arch Linux Apps");
+                fSub = tr("Popular desktop apps with AppStream icons & previews · Type above to search all Arch repositories, or click any app for details.");
+            } else if (m_mode == PackageTabMode::Aur) {
+                fTitle = tr("★ Featured — Most Popular on AUR");
+                fSub = tr("Ranked by live AUR votes & popularity · Type above to search 90,000+ community packages, or click any app for details.");
+            } else {
+                fTitle = tr("★ Featured — macOS Apps (Reef)");
+                fSub = tr("Verified Reef apps + top Homebrew Cask installs (30d) · Type above to search 3,900+ macOS apps, or click any app for details.");
+            }
+            auto* titleLbl = fCol->addChild<Label>(fTitle);
+            titleLbl->setWeight(600);
+            titleLbl->setLayoutHints({.fillWidth = true});
+            auto* subLbl = fCol->addChild<Label>(fSub);
+            subLbl->setElide(Label::Elide::Right);
+            subLbl->setLayoutHints({.fillWidth = true});
         }
 
         m_list = addChild<ListView>();
@@ -1248,18 +1610,19 @@ private:
     void query()
     {
         const std::string text = m_search->text();
-        if (m_mode == PackageTabMode::MacOS && text.size() == 1) {
+        if (m_featuredBanner)
+            m_featuredBanner->setVisible(text.empty());
+
+        if (m_mode != PackageTabMode::Installed && text.size() == 1) {
             clearResults();
-            m_status->setText(tr("Type at least two characters to search Homebrew Cask (runs via Reef)."));
+            m_status->setText(
+                m_mode == PackageTabMode::MacOS
+                    ? tr("Type at least two characters to search Homebrew Cask (runs via Reef).")
+                    : tr("Type at least two characters to search."));
             return;
         }
-        if (m_mode != PackageTabMode::Installed && m_mode != PackageTabMode::MacOS && text.size() < 2) {
-            clearResults();
-            m_status->setText(tr("Type at least two characters to search."));
-            return;
-        }
-        if (m_mode == PackageTabMode::MacOS && text.empty()) {
-            m_status->setText(tr("Loading Homebrew Cask catalog…"));
+        if (m_mode != PackageTabMode::Installed && text.empty()) {
+            m_status->setText(tr("Loading featured apps…"));
         }
         if (m_mode == PackageTabMode::Installed && m_cacheLoaded) {
             present(applyFilters(m_cache, text));
@@ -1284,14 +1647,21 @@ private:
             if (m_search->text() != used)
                 m_debounce->start(std::chrono::milliseconds(0));
         };
+        const std::string lang = localeCode();
         if (m_mode == PackageTabMode::Installed) {
             m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"list-installed"});
         } else if (m_mode == PackageTabMode::Aur) {
-            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-aur", text});
+            if (text.empty())
+                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"featured-aur", lang});
+            else
+                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-aur", text, lang});
         } else if (m_mode == PackageTabMode::MacOS) {
-            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-macos", text});
+            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-macos", text, lang});
         } else {
-            m_runner->run("/usr/bin/sudo", {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "search", text});
+            if (text.empty())
+                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"featured-pacman", lang});
+            else
+                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-pacman", text, lang});
         }
     }
 
@@ -1302,6 +1672,14 @@ private:
             m_status->setText(
                 std::to_string(m_packages.size()) + " "
                 + tr("featured apps · type above to search 3,900+ Homebrew Cask apps"));
+        } else if (m_mode == PackageTabMode::Aur && m_search->text().empty()) {
+            m_status->setText(
+                std::to_string(m_packages.size()) + " "
+                + tr("featured apps · type above to search 90,000+ AUR packages"));
+        } else if (m_mode == PackageTabMode::Pacman && m_search->text().empty()) {
+            m_status->setText(
+                std::to_string(m_packages.size()) + " "
+                + tr("featured apps · type above to search all Arch repositories"));
         } else {
             m_status->setText(std::to_string(m_packages.size()) + " " + tr("packages"));
         }
@@ -1320,6 +1698,7 @@ private:
     std::vector<Package> m_packages;
     cutefish::ui::SearchField* m_search = nullptr;
     SegmentedControl* m_filterBar = nullptr;
+    Card* m_featuredBanner = nullptr;
     ListView* m_list = nullptr;
     Label* m_status = nullptr;
     std::unique_ptr<CommandRunner> m_runner;

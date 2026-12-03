@@ -15,7 +15,8 @@ struct Package
     std::string repository;
     std::string description;
     bool installed = false;
-    std::string id; // Canonical ID for uninstall (e.g. Android pkg, Windows key/wine-desktop:..., or pacman name)
+    std::string id;       // Canonical ID for install/uninstall (e.g. pacman pkg, AUR pkg, cask token, Android pkg)
+    std::string iconPath; // Local icon file path (.jxl/.png/.svg/.icns) if available
 };
 
 struct UpdateItem

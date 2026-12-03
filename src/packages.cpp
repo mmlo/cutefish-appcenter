@@ -110,7 +110,40 @@ std::vector<Package> parseSearch(const std::string& output, bool aur)
     const auto list = lines(output);
     for (size_t i = 0; i < list.size(); ++i) {
         const std::string& line = list[i];
-        if (line.empty() || line.front() == ' ' || line.front() == '\t')
+        if (line.empty())
+            continue;
+
+        // Structured rich format from appmeta-helper.py:
+        //   RICH\trepo\tid\tdisplay_name\tversion\tinstalled(0|1)\ticon_path\tdescription
+        if (line.rfind("RICH\t", 0) == 0) {
+            std::vector<std::string> cols;
+            size_t pos = 5;
+            for (int c = 0; c < 6; ++c) {
+                size_t tab = line.find('\t', pos);
+                if (tab == std::string::npos) break;
+                cols.push_back(line.substr(pos, tab - pos));
+                pos = tab + 1;
+            }
+            if (cols.size() == 6) {
+                Package pkg;
+                pkg.repository = (cols[0] == "macos") ? "macos" : (aur ? "aur" : cols[0]);
+                pkg.id = trim(cols[1]);
+                pkg.name = trim(cols[2]);
+                if (pkg.name.empty()) pkg.name = pkg.id;
+                pkg.version = trim(cols[3]);
+                pkg.installed = (trim(cols[4]) == "1");
+                pkg.iconPath = trim(cols[5]);
+                pkg.description = trim(line.substr(pos));
+                if (!pkg.id.empty()) {
+                    result.push_back(std::move(pkg));
+                    if (result.size() >= kParseLimit)
+                        break;
+                }
+            }
+            continue;
+        }
+
+        if (line.front() == ' ' || line.front() == '\t')
             continue;
         const size_t slash = line.find('/');
         if (slash == std::string::npos) continue;

@@ -36,8 +36,56 @@ msgstr "Digite pelo menos dois caracteres para pesquisar no Homebrew Cask (roda 
 msgid "Loading Homebrew Cask catalog…"
 msgstr "Carregando catálogo do Homebrew Cask…"
 
+msgid "Loading featured apps…"
+msgstr "Carregando destaques…"
+
+msgid "Loading details and previews…"
+msgstr "Carregando detalhes e capturas de tela…"
+
+msgid "Preview"
+msgstr "Captura"
+
+msgid "Website"
+msgstr "Site oficial"
+
+msgid "Search 3,900+ macOS apps (Homebrew Cask)…"
+msgstr "Pesquisar entre 3.900+ apps macOS (Homebrew Cask)…"
+
+msgid "Search 90,000+ AUR packages…"
+msgstr "Pesquisar entre 90.000+ pacotes no AUR…"
+
+msgid "Search official Arch Linux packages…"
+msgstr "Pesquisar pacotes oficiais do Arch Linux…"
+
+msgid "Filter installed apps and packages…"
+msgstr "Filtrar aplicativos e pacotes instalados…"
+
+msgid "★ Featured — Official Arch Linux Apps"
+msgstr "★ Destaques — Aplicativos Oficiais do Arch Linux"
+
+msgid "Popular desktop apps with AppStream icons & previews · Type above to search all Arch repositories, or click any app for details."
+msgstr "Apps populares com ícones e capturas via AppStream · Digite acima para pesquisar em todos os repositórios Arch ou clique em um app para ver detalhes."
+
+msgid "★ Featured — Most Popular on AUR"
+msgstr "★ Destaques — Mais Populares no AUR"
+
+msgid "Ranked by live AUR votes & popularity · Type above to search 90,000+ community packages, or click any app for details."
+msgstr "Ordenados por votos e popularidade no AUR · Digite acima para pesquisar em 90.000+ pacotes da comunidade ou clique em um app para ver detalhes."
+
+msgid "★ Featured — macOS Apps (Reef)"
+msgstr "★ Destaques — Apps macOS (Reef)"
+
+msgid "Verified Reef apps + top Homebrew Cask installs (30d) · Type above to search 3,900+ macOS apps, or click any app for details."
+msgstr "Apps verificados no Reef + mais baixados do Homebrew Cask (30d) · Digite acima para pesquisar em 3.900+ apps macOS ou clique em um app para ver detalhes."
+
 msgid "featured apps · type above to search 3,900+ Homebrew Cask apps"
 msgstr "destaques · digite acima para pesquisar em 3.900+ apps do Homebrew Cask"
+
+msgid "featured apps · type above to search 90,000+ AUR packages"
+msgstr "destaques · digite acima para pesquisar em 90.000+ pacotes do AUR"
+
+msgid "featured apps · type above to search all Arch repositories"
+msgstr "destaques · digite acima para pesquisar em todos os repositórios Arch"
 
 msgid "All"
 msgstr "Todos"

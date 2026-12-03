@@ -326,62 +326,33 @@ case "$KEY" in
 
     # ─────────────── Declarative & Update Actions ───────────────
 
+    featured-pacman)
+        "$EXTRAS/appmeta-helper.py" featured-pacman "$ARG2"
+        exit 0
+        ;;
+
+    search-pacman)
+        "$EXTRAS/appmeta-helper.py" search-pacman "$ARG2" "$ARG3"
+        exit 0
+        ;;
+
+    featured-aur)
+        "$EXTRAS/appmeta-helper.py" featured-aur "$ARG2"
+        exit 0
+        ;;
+
     search-aur)
-        QUERY="$ARG2"
-        [ -n "$QUERY" ] || exit 0
-        python3 - "$QUERY" <<'PY'
-import json, subprocess, sys, urllib.parse
-
-q = sys.argv[1].strip()
-if len(q) < 2:
-    sys.exit(0)
-
-url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(q, safe="")
-p = subprocess.run(
-    ["curl", "-sS", "--connect-timeout", "6", "--max-time", "15", "-w", "\n%{http_code}", url],
-    capture_output=True, text=True
-)
-if p.returncode != 0:
-    sys.stderr.write("Could not reach AUR (check your internet connection).\n")
-    sys.exit(1)
-
-body, _, code = p.stdout.rpartition("\n")
-code = code.strip()
-if code == "429":
-    sys.stderr.write("AUR rate limit reached (HTTP 429). Please try again shortly.\n")
-    sys.exit(1)
-if code != "200":
-    sys.stderr.write(f"AUR search failed (HTTP {code}).\n")
-    sys.exit(1)
-
-data = json.loads(body)
-results = data.get("results") or []
-installed = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
-
-ql = q.lower()
-def sort_key(r):
-    name = (r.get("Name") or "").lower()
-    exact = 0 if name == ql else (1 if name.startswith(ql) else (2 if ql in name else 3))
-    pop = float(r.get("Popularity") or 0.0)
-    votes = int(r.get("NumVotes") or 0)
-    return (exact, -pop, -votes, name)
-
-results.sort(key=sort_key)
-for r in results[:200]:
-    name = r.get("Name") or ""
-    ver = r.get("Version") or ""
-    desc = (r.get("Description") or "").replace("\n", " ").strip()
-    if not name:
-        continue
-    tag = " [installed]" if name in installed else ""
-    print(f"aur/{name} {ver}{tag}")
-    print(f"    {desc}")
-PY
+        "$EXTRAS/appmeta-helper.py" search-aur "$ARG2" "$ARG3"
         exit 0
         ;;
 
     search-macos)
-        "$EXTRAS/reef-helper.sh" search "$ARG2"
+        "$EXTRAS/appmeta-helper.py" search-macos "$ARG2" "$ARG3"
+        exit 0
+        ;;
+
+    app-details)
+        "$EXTRAS/appmeta-helper.py" details "$ARG2" "$ARG3" "$ARG4"
         exit 0
         ;;
 
