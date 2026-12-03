@@ -225,6 +225,12 @@ static bool wineInstalledFast()
     return std::filesystem::exists("/usr/bin/wine", ec);
 }
 
+static bool reefInstalledFast()
+{
+    std::error_code ec;
+    return std::filesystem::exists("/usr/bin/reef", ec);
+}
+
 // ─── One query at a time per tab; runs off the UI thread ───
 class CommandRunner
 {
@@ -463,6 +469,20 @@ if os.path.exists(wsf):
     except Exception:
         pass
 
+# 3b. macOS installed state (Reef / Homebrew Cask)
+reef_ready = os.path.exists("/usr/bin/reef")
+macos_pkgs = set()
+if reef_ready:
+    msf = os.path.join(home, ".local/share/cutefish-macos/installed.json")
+    if os.path.exists(msf):
+        try:
+            for tok, info in json.load(open(msf)).items():
+                apps = info.get("apps") or ([info.get("app_name")] if info.get("app_name") else [])
+                if not apps or any(a and os.path.isdir(os.path.join("/Applications", a)) for a in apps):
+                    macos_pkgs.add(tok)
+        except Exception:
+            pass
+
 # 4. Built-in key mappings (mirrors legacy keys if package field omitted)
 KEY_MAP = {
     "browser-chromium": ("pacman", "chromium"),
@@ -516,6 +536,8 @@ for s in specs:
         ok = waydroid_ready and (pkg in android_pkgs)
     elif src == "windows":
         ok = pkg in win_pkgs
+    elif src == "macos":
+        ok = reef_ready and (pkg in macos_pkgs)
     elif key in KEY_MAP:
         kind, target = KEY_MAP[key]
         if kind == "pacman":
@@ -982,6 +1004,7 @@ public:
         m_name->setText(package.name);
         const std::string repoLabel = (package.repository == "android") ? "Android (Waydroid)"
                                     : (package.repository == "windows") ? "Windows (Wine)"
+                                    : (package.repository == "macos")   ? "macOS (Reef)"
                                                                         : package.repository;
         m_detail->setText(package.version + "  ·  " + repoLabel);
         m_description->setText(package.description);
@@ -994,7 +1017,8 @@ public:
 private:
     void refresh()
     {
-        bool prot = (m_package.repository != "android" && m_package.repository != "windows")
+        bool prot = (m_package.repository != "android" && m_package.repository != "windows"
+                     && m_package.repository != "macos")
                  && isProtected(m_package.name);
         if (prot) {
             m_button->setText(tr("System"));
@@ -1008,7 +1032,7 @@ private:
     void run()
     {
         if (m_package.repository != "android" && m_package.repository != "windows"
-            && isProtected(m_package.name))
+            && m_package.repository != "macos" && isProtected(m_package.name))
             return;
         if (m_dialogOpen) return;
 
@@ -1048,9 +1072,15 @@ private:
         } else if (wasInstalled && m_package.repository == "windows") {
             program = "/usr/local/lib/cutefish-extras/run-install.sh";
             args = {"remove-pkg", "windows", targetId};
+        } else if (wasInstalled && m_package.repository == "macos") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"remove-pkg", "macos", targetId};
         } else if (wasInstalled) {
             program = "/usr/bin/sudo";
             args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", m_package.name};
+        } else if (m_package.repository == "macos") {
+            program = "/usr/local/lib/cutefish-extras/run-install.sh";
+            args = {"install-pkg", "macos", targetId};
         } else if (m_aur) {
             program = "/usr/local/lib/cutefish-extras/run-install.sh";
             args = {"install-pkg", "aur", m_package.name};
@@ -1078,26 +1108,33 @@ private:
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
 };
 
+enum class PackageTabMode { Installed, Pacman, Aur, MacOS };
+
 class PackageTab : public ColumnLayout
 {
 public:
-    PackageTab(Window& window, std::string title, bool aur, bool installedOnly)
+    PackageTab(Window& window, std::string title, PackageTabMode mode)
         : m_window(window)
         , m_title(std::move(title))
-        , m_aur(aur)
-        , m_installedOnly(installedOnly)
+        , m_mode(mode)
     {
         setSpacing(metrics::xs);
-        m_search = addChild<cutefish::ui::SearchField>(tr("Search packages"));
+        m_search = addChild<cutefish::ui::SearchField>(
+            m_mode == PackageTabMode::MacOS
+                ? tr("Search macOS apps (Homebrew Cask)")
+                : tr("Search packages"));
         m_search->setLayoutHints({.fillWidth = true, .minimumWidth = 420});
-        auto schedule = [this] { m_debounce->start(std::chrono::milliseconds(m_installedOnly ? 150 : 500)); };
+        auto schedule = [this] {
+            m_debounce->start(std::chrono::milliseconds(
+                m_mode == PackageTabMode::Installed ? 150 : 500));
+        };
         m_search->onTextEdited = schedule;
         m_search->onTextChanged = schedule;
         m_debounce = std::make_unique<base::Timer>(&Application::instance()->loop());
         m_debounce->setSingleShot(true);
         m_debounce->onTimeout = [this] { query(); };
 
-        if (m_installedOnly) {
+        if (m_mode == PackageTabMode::Installed) {
             m_filterBar = addChild<SegmentedControl>(std::vector<std::string>{tr("All"), tr("Packages")});
             m_filterBar->setLayoutHints({.fillWidth = true});
             m_filterBar->setVisible(false);
@@ -1116,14 +1153,15 @@ public:
         m_list->createItem = [this] { return std::make_unique<PackageRow>(m_window); };
         m_list->bindItem = [this](View* item, size_t row) {
             if (row < m_packages.size()) {
-                static_cast<PackageRow*>(item)->setPackage(m_packages[row], m_aur, [this] {
-                    if (m_installedOnly) {
-                        m_cacheLoaded = false;
-                        query();
-                    } else {
-                        m_list->reload();
-                    }
-                });
+                static_cast<PackageRow*>(item)->setPackage(
+                    m_packages[row], m_mode == PackageTabMode::Aur, [this] {
+                        if (m_mode == PackageTabMode::Installed) {
+                            m_cacheLoaded = false;
+                            query();
+                        } else {
+                            m_list->reload();
+                        }
+                    });
             }
         };
 
@@ -1133,7 +1171,7 @@ public:
 
     void activate()
     {
-        if (m_installedOnly) {
+        if (m_mode == PackageTabMode::Installed) {
             refreshFilterBar();
             m_cacheLoaded = false;
         }
@@ -1146,7 +1184,8 @@ private:
         if (!m_filterBar) return;
         const bool hasAndroid = waydroidInstalledFast();
         const bool hasWindows = wineInstalledFast();
-        if (!hasAndroid && !hasWindows) {
+        const bool hasMacOS = reefInstalledFast();
+        if (!hasAndroid && !hasWindows && !hasMacOS) {
             m_filterBar->setVisible(false);
             m_activeFilter = "all";
             m_filterKeys = {"all"};
@@ -1161,6 +1200,10 @@ private:
         if (hasWindows) {
             labels.push_back("Windows");
             m_filterKeys.push_back("windows");
+        }
+        if (hasMacOS) {
+            labels.push_back("macOS");
+            m_filterKeys.push_back("macos");
         }
         labels.push_back(tr("Packages"));
         m_filterKeys.push_back("installed");
@@ -1203,38 +1246,48 @@ private:
     void query()
     {
         const std::string text = m_search->text();
-        if (!m_installedOnly && text.size() < 2) {
+        if (m_mode == PackageTabMode::MacOS && text.size() == 1) {
+            clearResults();
+            m_status->setText(tr("Type at least two characters to search Homebrew Cask (runs via Reef)."));
+            return;
+        }
+        if (m_mode != PackageTabMode::Installed && m_mode != PackageTabMode::MacOS && text.size() < 2) {
             clearResults();
             m_status->setText(tr("Type at least two characters to search."));
             return;
         }
-        if (m_installedOnly && m_cacheLoaded) {
+        if (m_mode == PackageTabMode::MacOS && text.empty()) {
+            m_status->setText(tr("Loading Homebrew Cask catalog…"));
+        }
+        if (m_mode == PackageTabMode::Installed && m_cacheLoaded) {
             present(applyFilters(m_cache, text));
             return;
         }
         if (m_runner && m_runner->isRunning())
             return;
         m_activeQuery = text;
-        if (!m_runner) m_runner = std::make_unique<CommandRunner>(m_aur ? 3 : 2);
+        if (!m_runner) m_runner = std::make_unique<CommandRunner>(m_mode == PackageTabMode::Aur ? 3 : 2);
         m_runner->onFinished = [this](const std::string& output, const std::string& error, bool ok) {
             const std::string used = m_activeQuery;
             if (!ok) {
                 clearResults();
                 m_status->setText(error.empty() ? tr("The query failed.") : error);
-            } else if (m_installedOnly) {
+            } else if (m_mode == PackageTabMode::Installed) {
                 m_cache = parseInstalled(output);
                 m_cacheLoaded = true;
                 present(applyFilters(m_cache, m_search->text()));
             } else {
-                present(parseSearch(output, m_aur));
+                present(parseSearch(output, m_mode == PackageTabMode::Aur));
             }
             if (m_search->text() != used)
                 m_debounce->start(std::chrono::milliseconds(0));
         };
-        if (m_installedOnly) {
+        if (m_mode == PackageTabMode::Installed) {
             m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"list-installed"});
-        } else if (m_aur) {
+        } else if (m_mode == PackageTabMode::Aur) {
             m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-aur", text});
+        } else if (m_mode == PackageTabMode::MacOS) {
+            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-macos", text});
         } else {
             m_runner->run("/usr/bin/sudo", {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "search", text});
         }
@@ -1250,8 +1303,7 @@ private:
 
     Window& m_window;
     std::string m_title;
-    bool m_aur = false;
-    bool m_installedOnly = false;
+    PackageTabMode m_mode = PackageTabMode::Pacman;
     bool m_cacheLoaded = false;
     std::string m_activeQuery;
     std::string m_activeFilter = "all";
@@ -1508,12 +1560,12 @@ public:
         header->setContent<HeaderTitle>(tr("App Center"), std::move(onAbout));
 
         tabBar = addChild<TabBar>(std::vector<std::string>{
-            tr("Apps"), tr("Updates"), tr("Installed"), tr("Pacman"), tr("AUR")});
+            tr("Apps"), tr("Updates"), tr("Installed"), tr("Pacman"), tr("AUR"), tr("macOS")});
     }
 
     WindowHeader* header = nullptr;
     TabBar* tabBar = nullptr;
-    std::array<View*, 5> tabs{};
+    std::array<View*, 6> tabs{};
 
 protected:
     void paint(Painter& painter) override
@@ -1573,12 +1625,13 @@ AppCenterWindow::AppCenterWindow()
         onUpdatesAvailable(std::move(updates));
     };
 
-    // Tab 2..4: Installed, Pacman, AUR
-    auto* installedTab = root->addChild<PackageTab>(*m_window, tr("Installed"), false, true);
-    auto* pacmanTab = root->addChild<PackageTab>(*m_window, tr("Pacman"), false, false);
-    auto* aurTab = root->addChild<PackageTab>(*m_window, tr("AUR"), true, false);
+    // Tab 2..5: Installed, Pacman, AUR, macOS (Reef / Homebrew Cask)
+    auto* installedTab = root->addChild<PackageTab>(*m_window, tr("Installed"), PackageTabMode::Installed);
+    auto* pacmanTab = root->addChild<PackageTab>(*m_window, tr("Pacman"), PackageTabMode::Pacman);
+    auto* aurTab = root->addChild<PackageTab>(*m_window, tr("AUR"), PackageTabMode::Aur);
+    auto* macosTab = root->addChild<PackageTab>(*m_window, tr("macOS"), PackageTabMode::MacOS);
 
-    m_tabs = {m_curatedScroll, updatesTab, installedTab, pacmanTab, aurTab};
+    m_tabs = {m_curatedScroll, updatesTab, installedTab, pacmanTab, aurTab, macosTab};
     root->tabs = m_tabs;
 
     m_tabBar->onCurrentChanged = [this](int index) {
@@ -1625,6 +1678,7 @@ void AppCenterWindow::switchToTab(const std::string& name, const std::string& ac
     else if (name == "installed") idx = 2;
     else if (name == "pacman") idx = 3;
     else if (name == "aur") idx = 4;
+    else if (name == "macos" || name == "reef" || name == "brew") idx = 5;
     m_tabBar->setCurrentIndex(idx, false);
     showTab(idx);
     if (idx == 0)
@@ -1754,7 +1808,7 @@ void AppCenterWindow::updateTabLabels(size_t updateCount)
     std::string updatesLabel = tr("Updates");
     if (updateCount > 0)
         updatesLabel += " (" + std::to_string(updateCount) + ")";
-    m_tabBar->setItems({tr("Apps"), updatesLabel, tr("Installed"), tr("Pacman"), tr("AUR")});
+    m_tabBar->setItems({tr("Apps"), updatesLabel, tr("Installed"), tr("Pacman"), tr("AUR"), tr("macOS")});
     m_tabBar->setCurrentIndex(current, false);
 }
 
@@ -1784,7 +1838,7 @@ void AppCenterWindow::refreshCurated()
 
 void AppCenterWindow::showTab(int index)
 {
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
         if (m_tabs[i])
             m_tabs[i]->setVisible(i == index);
     }

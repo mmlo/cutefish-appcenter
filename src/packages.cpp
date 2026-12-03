@@ -68,9 +68,11 @@ std::vector<Package> parseInstalled(const std::string& output)
                     pkg.version = ver;
                     pkg.repository = (src == "android") ? "android"
                                    : (src == "windows") ? "windows"
+                                   : (src == "macos")   ? "macos"
                                                         : "installed";
                     pkg.description = (src == "android") ? id
                                     : (src == "windows") ? "Windows (Wine)"
+                                    : (src == "macos")   ? "macOS (Reef)"
                                                          : std::string();
                     pkg.installed = true;
                     pkg.id = id;
@@ -88,7 +90,8 @@ std::vector<Package> parseInstalled(const std::string& output)
     auto rank = [](const std::string& repo) -> int {
         if (repo == "android") return 0;
         if (repo == "windows") return 1;
-        return 2;
+        if (repo == "macos")   return 2;
+        return 3;
     };
     std::sort(result.begin(), result.end(), [&](const Package& a, const Package& b) {
         const int ra = rank(a.repository);
@@ -124,7 +127,7 @@ std::vector<Package> parseSearch(const std::string& output, bool aur)
         const size_t bracket = package.version.find(" [");
         if (bracket != std::string::npos)
             package.version = trim(package.version.substr(0, bracket));
-        package.repository = aur ? "aur" : repository;
+        package.repository = (repository == "macos") ? "macos" : (aur ? "aur" : repository);
         if (i + 1 < list.size() && !list[i + 1].empty()
             && (list[i + 1].front() == ' ' || list[i + 1].front() == '\t')) {
             package.description = trim(list[++i]);

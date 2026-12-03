@@ -48,6 +48,7 @@ install(PROGRAMS
     scripts/run-install.sh
     scripts/waydroid-helper.sh
     scripts/wine-helper.sh
+    scripts/reef-helper.sh
     scripts/apk-open.sh
     scripts/exe-open.sh
     DESTINATION /usr/local/lib/cutefish-extras

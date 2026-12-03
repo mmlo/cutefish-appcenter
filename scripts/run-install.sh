@@ -380,6 +380,11 @@ PY
         exit 0
         ;;
 
+    search-macos)
+        "$EXTRAS/reef-helper.sh" search "$ARG2"
+        exit 0
+        ;;
+
     list-installed)
         # Unified Installed list for App Center -> Installed tab:
         # source\tid\tversion\tdisplay_name
@@ -388,6 +393,9 @@ PY
         fi
         if [ -x "$EXTRAS/wine-helper.sh" ]; then
             "$EXTRAS/wine-helper.sh" list-installed 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/reef-helper.sh" ]; then
+            "$EXTRAS/reef-helper.sh" list-installed 2>/dev/null || true
         fi
         pacman -Q 2>/dev/null | awk '{printf "pacman\t%s\t%s\t%s\n", $1, $2, $1}' || true
         exit 0
@@ -419,6 +427,9 @@ PY
         fi
         if [ -x "$EXTRAS/wine-helper.sh" ]; then
             "$EXTRAS/wine-helper.sh" check-updates 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/reef-helper.sh" ]; then
+            "$EXTRAS/reef-helper.sh" check-updates 2>/dev/null || true
         fi
         exit 0
         ;;
@@ -457,6 +468,14 @@ PY
                 "$EXTRAS/wine-helper.sh" update "$app" || true
             done < <("$EXTRAS/wine-helper.sh" check-updates 2>/dev/null || true)
         fi
+        if [ -x "$EXTRAS/reef-helper.sh" ]; then
+            while IFS=$'\t' read -r _src app _old _new; do
+                [ -n "$app" ] || continue
+                echo ""
+                echo "==> Updating macOS app: $app..."
+                "$EXTRAS/reef-helper.sh" update "$app" || true
+            done < <("$EXTRAS/reef-helper.sh" check-updates 2>/dev/null || true)
+        fi
         ;;
 
     update-pkg)
@@ -467,6 +486,7 @@ PY
             npm)     sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$ARG3@latest" ;;
             android) "$EXTRAS/waydroid-helper.sh" update "$ARG3" ;;
             windows) "$EXTRAS/wine-helper.sh" update "$ARG3" ;;
+            macos)   "$EXTRAS/reef-helper.sh" update "$ARG3" ;;
             *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
@@ -499,6 +519,7 @@ PY
             npm)     npm_install "$ARG3" ;;
             android) "$EXTRAS/waydroid-helper.sh" install "$ARG3" "$ARG4" "$ARG5" "$ARG6" ;;
             windows) "$EXTRAS/wine-helper.sh" install "$ARG3" ;;
+            macos)   "$EXTRAS/reef-helper.sh" install "$ARG3" ;;
             *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
@@ -520,6 +541,10 @@ PY
             windows)
                 [[ -n "$ARG3" && "$ARG3" != *..* ]] || { echo "Invalid Windows app: $ARG3" >&2; exit 1; }
                 "$EXTRAS/wine-helper.sh" remove "$ARG3"
+                ;;
+            macos)
+                [[ -n "$ARG3" && "$ARG3" != *..* && "$ARG3" != */* ]] || { echo "Invalid macOS app: $ARG3" >&2; exit 1; }
+                "$EXTRAS/reef-helper.sh" remove "$ARG3"
                 ;;
             *)          echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac

@@ -66,7 +66,7 @@ private:
     cutefish::ui::ScrollView* m_curatedScroll = nullptr;
     cutefish::ui::View* m_curated = nullptr;
     cutefish::ui::Label* m_updateBanner = nullptr;
-    std::array<cutefish::ui::View*, 5> m_tabs{};
+    std::array<cutefish::ui::View*, 6> m_tabs{};
     std::vector<cutefish::ui::View*> m_curatedSections;
     std::vector<CuratedEntry> m_curatedEntries;
     std::vector<GatedCategory> m_gatedCategories;

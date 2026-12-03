@@ -24,6 +24,18 @@ msgstr "Pacman"
 msgid "AUR"
 msgstr "AUR"
 
+msgid "macOS"
+msgstr "macOS"
+
+msgid "Search macOS apps (Homebrew Cask)"
+msgstr "Pesquisar apps macOS (Homebrew Cask)"
+
+msgid "Type at least two characters to search Homebrew Cask (runs via Reef)."
+msgstr "Digite pelo menos dois caracteres para pesquisar no Homebrew Cask (roda via Reef)."
+
+msgid "Loading Homebrew Cask catalog…"
+msgstr "Carregando catálogo do Homebrew Cask…"
+
 msgid "All"
 msgstr "Todos"
 
