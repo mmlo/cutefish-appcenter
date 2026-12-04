@@ -639,7 +639,7 @@ public:
     }
 
     void run(const std::string& program, const std::vector<std::string>& args,
-             Button* sourceButton, std::function<void(bool)> done)
+             View* sourceButton, std::function<void(bool)> done)
     {
         m_button = sourceButton;
         onDone = std::move(done);
@@ -760,7 +760,7 @@ private:
     TextArea* m_log = nullptr;
     DialogButton* m_cancel = nullptr;
     DialogButton* m_close = nullptr;
-    Button* m_button = nullptr;
+    View* m_button = nullptr;
     std::vector<std::string> m_lines;
     std::function<void(bool)> onDone;
     std::unique_ptr<base::Timer> m_progressTimer;
@@ -865,10 +865,15 @@ public:
         m_meta->setElide(Label::Elide::Right);
         m_meta->setLayoutHints({.fillWidth = true});
 
-        m_actionBtn = headerRow->addChild<Button>(
-            actionLabel.empty() ? (installed ? tr("Uninstall") : tr("Install")) : actionLabel);
+        const std::string resolvedLabel =
+            actionLabel.empty() ? (installed ? tr("Uninstall") : tr("Install")) : actionLabel;
+        const bool isUpdateAction = (resolvedLabel == tr("Update"));
+        const bool isDestructive = actionEnabled && installed && !isUpdateAction;
+        const bool isPrimary = actionEnabled && (!installed || isUpdateAction);
+        m_actionBtn = headerRow->addChild<DialogButton>(resolvedLabel, isPrimary);
+        m_actionBtn->setDestructive(isDestructive);
         m_actionBtn->setEnabled(actionEnabled);
-        m_actionBtn->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
+        m_actionBtn->setLayoutHints({.preferredWidth = 128, .maximumWidth = 128,
                                      .verticalAlignment = Alignment::Center});
         m_actionBtn->onClicked = [this] {
             m_pendingAction = true;
@@ -1052,7 +1057,7 @@ private:
     Label* m_subtitle = nullptr;
     Label* m_meta = nullptr;
     Label* m_loadingLabel = nullptr;
-    Button* m_actionBtn = nullptr;
+    DialogButton* m_actionBtn = nullptr;
     ColumnLayout* m_shotBox = nullptr;
     ImageView* m_shotView = nullptr;
     RowLayout* m_shotNav = nullptr;
@@ -1109,8 +1114,9 @@ public:
         m_summary->setElide(Label::Elide::Right);
         m_summary->setLayoutHints({.fillWidth = true});
 
-        m_button = addContent<Button>();
-        m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
+        m_button = addContent<DialogButton>();
+        m_button->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
+                                  .verticalAlignment = Alignment::Center});
         m_button->onClicked = [this] { run(); };
         onClicked = [this] { openDetails(); };
         refresh();
@@ -1158,6 +1164,8 @@ private:
         if (m_locked) {
             m_summary->setText(m_app.summary.get());
             m_button->setText(tr("Locked"));
+            m_button->setPrimary(false);
+            m_button->setDestructive(false);
             m_button->setEnabled(false);
             return;
         }
@@ -1166,9 +1174,13 @@ private:
         if (m_installed && !m_updateInfo.empty()) {
             m_summary->setText(std::string("⬆ ") + tr("Update available") + ": " + m_updateInfo);
             m_button->setText(tr("Update"));
+            m_button->setDestructive(false);
+            m_button->setPrimary(true);
         } else {
             m_summary->setText(m_app.summary.get());
             m_button->setText(m_installed ? tr("Uninstall") : tr("Install"));
+            m_button->setPrimary(!m_installed);
+            m_button->setDestructive(m_installed);
         }
     }
 
@@ -1272,7 +1284,7 @@ private:
     bool m_dialogOpen = false;
     std::string m_updateInfo;
     Label* m_summary = nullptr;
-    Button* m_button = nullptr;
+    DialogButton* m_button = nullptr;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
     std::unique_ptr<base::Timer> m_confirmTimer;
@@ -1309,8 +1321,9 @@ public:
         m_description = texts->addChild<Label>();
         m_description->setElide(Label::Elide::Right);
         m_description->setLayoutHints({.fillWidth = true});
-        m_button = addContent<Button>();
-        m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
+        m_button = addContent<DialogButton>();
+        m_button->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
+                                  .verticalAlignment = Alignment::Center});
         m_button->onClicked = [this] { run(); };
         onClicked = [this] {
             if (onOpenDetails) onOpenDetails();
@@ -1359,9 +1372,13 @@ private:
     {
         if (isSystemProtected()) {
             m_button->setText(tr("System"));
+            m_button->setPrimary(false);
+            m_button->setDestructive(false);
             m_button->setEnabled(false);
         } else {
             m_button->setText(m_package.installed ? tr("Uninstall") : tr("Install"));
+            m_button->setPrimary(!m_package.installed);
+            m_button->setDestructive(m_package.installed);
             m_button->setEnabled(true);
         }
     }
@@ -1445,7 +1462,7 @@ private:
     Label* m_name = nullptr;
     Label* m_detail = nullptr;
     Label* m_description = nullptr;
-    Button* m_button = nullptr;
+    DialogButton* m_button = nullptr;
     bool m_dialogOpen = false;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
@@ -1835,9 +1852,9 @@ public:
         m_detail->setElide(Label::Elide::Right);
         m_detail->setLayoutHints({.fillWidth = true});
 
-        m_button = addContent<Button>();
-        m_button->setText(tr("Update"));
-        m_button->setLayoutHints({.preferredWidth = 108, .maximumWidth = 108});
+        m_button = addContent<DialogButton>(tr("Update"), true);
+        m_button->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
+                                  .verticalAlignment = Alignment::Center});
         m_button->onClicked = [this] { run(); };
     }
 
@@ -1875,7 +1892,7 @@ private:
     UpdateItem m_item;
     Label* m_name = nullptr;
     Label* m_detail = nullptr;
-    Button* m_button = nullptr;
+    DialogButton* m_button = nullptr;
     bool m_dialogOpen = false;
     std::unique_ptr<InstallDialog> m_dialog;
     std::function<void()> m_onDone;
@@ -1900,8 +1917,9 @@ public:
         m_checkBtn->setLayoutHints({.preferredWidth = 132, .maximumWidth = 132});
         m_checkBtn->onClicked = [this] { check(); };
 
-        m_updateAllBtn = bar->addChild<Button>(tr("Update all"));
-        m_updateAllBtn->setLayoutHints({.preferredWidth = 132, .maximumWidth = 132});
+        m_updateAllBtn = bar->addChild<DialogButton>(tr("Update all"), true);
+        m_updateAllBtn->setLayoutHints({.preferredWidth = 136, .maximumWidth = 136,
+                                        .verticalAlignment = Alignment::Center});
         m_updateAllBtn->setEnabled(false);
         m_updateAllBtn->onClicked = [this] { updateAll(); };
 
@@ -1969,7 +1987,7 @@ private:
     Window& m_window;
     Label* m_status = nullptr;
     Button* m_checkBtn = nullptr;
-    Button* m_updateAllBtn = nullptr;
+    DialogButton* m_updateAllBtn = nullptr;
     ListView* m_list = nullptr;
     std::vector<UpdateItem> m_updates;
     std::unique_ptr<CommandRunner> m_runner;
