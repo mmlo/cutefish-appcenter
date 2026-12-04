@@ -522,7 +522,7 @@ def find_macos_bundle_icon(app_names):
 
 def cmd_search_macos(query, lang):
     # Ensure compact Homebrew Cask index exists via reef-helper.sh
-    compact_idx = os.path.join(CACHE_DIR, "brew-casks-index.json")
+    compact_idx = os.path.join(CACHE_DIR, "brew-casks-index-v2.json")
     if not os.path.isfile(compact_idx) or (time.time() - os.path.getmtime(compact_idx)) > 86400:
         subprocess.run([REEF_HELPER, "search", "hex-fiend"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not os.path.isfile(compact_idx):
