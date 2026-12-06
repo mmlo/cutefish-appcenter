@@ -5,3 +5,10 @@ build/
 *.swp
 *~
 .env
+__pycache__/
+*.pyc
+debian/.debhelper/
+debian/files
+debian/*.debhelper.log
+debian/*.substvars
+debian/cutefish-appcenter/
