@@ -1,28 +1,40 @@
-# Cutefish App Center (Arch Linux)
+# Cutefish App Center (Arch Linux & Debian)
 
-Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for **Cutefish OS — Arch Linux Edition**.
+Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for **Cutefish OS** (**Arch Linux Edition** and **Debian 13 Trixie Edition**).
+
+## Unified 7-Tab Experience
+
+| Distro | Tabs | Native Repo | Community Repo | Portable Apps | macOS |
+|---|---|---|---|---|---|
+| **Arch Linux** | `Apps` · `Updates` · `Installed` · `Pacman` · `AUR` · `AppImage` · `macOS` | `pacman` | `AUR` (`rpc/v5` + git fallback) | `AppImageHub` + `.AppImage` | Cutefish Reef (`reef`) |
+| **Debian (Trixie)** | `Apps` · `Updates` · `Installed` · `APT` · `Flatpak` · `AppImage` · `macOS` | `APT` / `.deb` | `Flatpak` (`Flathub` 1-click setup) | `AppImageHub` + `.AppImage` | Cutefish Reef (`cutefish-reef`) |
 
 ## Features
 
-- **Curated Catalog (Cache-First Remote Sync):** Instant offline load with background sync from `mmlo/cutefish-arch/catalog/apps.json`.
-- **Unified Package Management:** Arch Linux official repositories (`pacman`), AUR (`rpc/v5` search + automatic IPv6/git fallback on HTTP 429), global npm CLIs, Android apps (Waydroid), and Windows apps (Wine 11 WoW64).
-- **Updates Tab:** Checks Arch, AUR, npm, Android, and Windows updates in one place with single-app or full system update.
-- **Installed Tab:** Dynamic conditional filters (`All` · `Android` · `Windows` · `Packages`) covering catalog apps, double-clicked `.apk` files, Aurora/F-Droid installs, and Wine `.exe`/`.msi` programs.
-- **Native `.apk` Installer Mode:** `cutefish-appcenter --install-apk <file.apk>` installs local APKs with native Cutefish progress UI and self-healing Waydroid launchers.
-- **Performance & Security:**
-  - Single-shot `<40 ms` installed-state checker (no per-app shell/Node.js fan-out)
-  - Cached locale detection & 80 ms throttled log rendering
-  - `nlohmann/json` catalog parsing
-  - Hardened privilege boundary (`pacman-wrapper.sh` only)
+- **Curated Catalog (Cache-First Remote Sync):** Instant offline load with per-distro background sync (`catalog/apps.json` on Arch, `catalog/apps-debian.json` on Debian).
+- **Cross-Platform Ecosystem:** Native packages (`pacman`/`AUR` or `APT`/`Flatpak`), portable `.AppImage` integration (`~/Applications/`, `.desktop`/icon extraction, automatic `APPIMAGE_EXTRACT_AND_RUN=1` fallback when `libfuse.so.2` is absent on FUSE3 systems), Android apps via Waydroid (`--install-apk`), Windows apps via Wine, and macOS `.app` bundles via Cutefish Reef.
+- **Updates & Installed Tabs:** Unified update checker and conditional filter pills (`Flatpak`, `AppImage`, `Android`, `Windows`, `macOS`, `Packages`).
+- **Hardened Privilege Boundaries:**
+  - Arch Linux: `/usr/local/lib/cutefish-extras/pacman-wrapper.sh`
+  - Debian: `/usr/libexec/cutefish-appcenter/apt-wrapper.sh` backed by Polkit (`org.cutefish.appcenter.policy`).
 
 ## Build
 
+### CMake (Arch Linux or Debian)
+
 ```bash
+# Auto-detects distro backend (or pass -DAPPCENTER_BACKEND=arch|debian)
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build -j$(nproc)
 sudo cmake --install build
 ```
 
+### Debian Package (`.deb`)
+
+```bash
+dpkg-buildpackage -us -uc -b
+```
+
 ---
 
-<sub>Maintained by [`@mmlo`](https://github.com/mmlo) for [Cutefish OS (Arch Linux)](https://github.com/mmlo/cutefish-arch).</sub>
+<sub>Maintained by [`@mmlo`](https://github.com/mmlo) for [Cutefish OS (Arch Linux)](https://github.com/mmlo/cutefish-arch) and Cutefish OS (Debian).</sub>

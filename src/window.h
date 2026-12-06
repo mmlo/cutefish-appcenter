@@ -37,6 +37,7 @@ public:
     void activate(const std::string& activationToken = {});
     void switchToTab(const std::string& name, const std::string& activationToken = {});
     void installLocalApk(const std::string& apkPath, const std::string& activationToken = {});
+    void installLocalAppImage(const std::string& appImagePath, const std::string& activationToken = {});
 
 private:
     struct CuratedEntry {
@@ -66,7 +67,7 @@ private:
     cutefish::ui::ScrollView* m_curatedScroll = nullptr;
     cutefish::ui::View* m_curated = nullptr;
     cutefish::ui::Label* m_updateBanner = nullptr;
-    std::array<cutefish::ui::View*, 6> m_tabs{};
+    std::array<cutefish::ui::View*, 7> m_tabs{};
     std::vector<cutefish::ui::View*> m_curatedSections;
     std::vector<CuratedEntry> m_curatedEntries;
     std::vector<GatedCategory> m_gatedCategories;
@@ -75,6 +76,7 @@ private:
     std::unique_ptr<InstalledChecker> m_checker;
     std::unique_ptr<CatalogSyncer> m_catalogSyncer;
     std::unique_ptr<InstallDialog> m_apkDialog;
+    std::unique_ptr<InstallDialog> m_appImageDialog;
     std::unique_ptr<cutefish::ui::AboutDialog> m_about;
 };
 

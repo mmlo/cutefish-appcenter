@@ -194,3 +194,51 @@ msgstr "Sobre a Central de Aplicativos"
 
 msgid "Cutefish OS (Arch Linux) — Beta 1\nArch Linux port & App Center by @mmlo"
 msgstr "Cutefish OS (Arch Linux) — Beta 1\nPort Arch Linux e Central de Aplicativos por @mmlo"
+
+msgid "Cutefish OS (Debian Edition)\nUnified App Center (APT, Flatpak, AppImage, macOS Reef) by @mmlo"
+msgstr "Cutefish OS (Edição Debian)\nCentral de Aplicativos Unificada (APT, Flatpak, AppImage, macOS Reef) por @mmlo"
+
+msgid "AppImage"
+msgstr "AppImage"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Install AppImage"
+msgstr "Instalar AppImage"
+
+msgid "Search 1,200+ portable AppImage apps…"
+msgstr "Buscar 1.200+ apps AppImage portáteis…"
+
+msgid "Search 2,500+ Flatpak apps (Flathub)…"
+msgstr "Buscar 2.500+ apps Flatpak (Flathub)…"
+
+msgid "Search official Debian APT packages…"
+msgstr "Buscar pacotes oficiais APT do Debian…"
+
+msgid "★ Featured — Official Debian Apps"
+msgstr "★ Destaques — Apps Oficiais do Debian"
+
+msgid "Popular desktop apps from Debian repositories · Type above to search all APT packages, or click any app for details."
+msgstr "Apps desktop populares dos repositórios Debian · Digite acima para buscar todos os pacotes APT ou clique para detalhes."
+
+msgid "★ Featured — Popular Flatpak Apps (Flathub)"
+msgstr "★ Destaques — Apps Flatpak Populares (Flathub)"
+
+msgid "Sandboxed Linux desktop apps from Flathub · Flatpak & Flathub are configured automatically on your first install."
+msgstr "Apps Linux isolados do Flathub · Flatpak e Flathub são configurados automaticamente na primeira instalação."
+
+msgid "★ Featured — Portable AppImage Apps"
+msgstr "★ Destaques — Apps Portáteis AppImage"
+
+msgid "Self-contained apps from AppImageHub with automatic desktop integration · Double-click any .AppImage or search above."
+msgstr "Apps portáteis do AppImageHub com integração automática ao sistema · Dê duplo clique em qualquer .AppImage ou busque acima."
+
+msgid "featured apps · type above to search 1,200+ AppImageHub apps"
+msgstr "apps em destaque · digite acima para buscar 1.200+ apps do AppImageHub"
+
+msgid "featured apps · type above to search 2,500+ Flathub apps"
+msgstr "apps em destaque · digite acima para buscar 2.500+ apps do Flathub"
+
+msgid "featured apps · type above to search all Debian APT repositories"
+msgstr "apps em destaque · digite acima para buscar todos os repositórios APT"

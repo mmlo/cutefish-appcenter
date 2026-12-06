@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 #include "window.h"
+#include "backend.h"
 #include "packages.h"
 
 #include <algorithm>
@@ -62,8 +63,6 @@ constexpr const char* kSystemCatalog = "/usr/share/cutefish-appcenter/catalog/ap
 constexpr const char* kLegacyCatalog = "/usr/share/cutefish-settings/appcenter/apps.json";
 constexpr const char* kSystemIconDir = "/usr/share/cutefish-appcenter/icons";
 constexpr const char* kLegacyIconDir = "/usr/share/cutefish-settings/appcenter/icons";
-constexpr const char* kRemoteCatalogUrl =
-    "https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json";
 constexpr double kHeaderHeight = 40.0;
 constexpr double kContentPadding = 24.0;
 
@@ -80,15 +79,19 @@ static std::string remoteCatalogUrl()
 {
     if (const char* env = std::getenv("CUTEFISH_APPCENTER_CATALOG_URL"); env && *env)
         return env;
-    return kRemoteCatalogUrl;
+    return backend::defaultRemoteCatalogUrl();
 }
 
-static std::string cachedCatalogPath() { return userCacheDir() + "/apps.json"; }
+static std::string cachedCatalogPath() { return userCacheDir() + "/" + backend::catalogCacheFilename(); }
 static std::string cachedIconDir() { return userCacheDir() + "/icons"; }
 
 static std::string readCatalogText()
 {
-    for (const std::string& candidate : {cachedCatalogPath(), std::string(kSystemCatalog), std::string(kLegacyCatalog)}) {
+    for (const std::string& candidate : {
+             cachedCatalogPath(),
+             std::string(backend::systemCatalogPath()),
+             std::string(kSystemCatalog),
+             std::string(kLegacyCatalog)}) {
         std::ifstream file(candidate);
         if (!file.is_open()) continue;
         std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -98,19 +101,25 @@ static std::string readCatalogText()
     return {};
 }
 
-// ─── Essential packages that cannot be removed via UI ───
-static const std::unordered_set<std::string> kProtectedPackages = {
-    "base", "linux", "linux-firmware", "systemd", "glibc", "gcc-libs",
-    "bash", "coreutils", "filesystem", "util-linux", "shadow",
-    "procps-ng", "pacman", "archlinux-keyring", "systemd-sysvcompat",
-    "cutefish-toolkit", "cutefish-framework", "cutefish-compositor",
-    "cutefish-core", "cutefish-settings", "cutefish-appcenter", "cutefish-icons",
-    "cutefish-dm", "sddm", "networkmanager", "openssh", "dbus"
-};
-
-static bool isProtected(const std::string& name)
+static std::string repoDisplayLabel(const std::string& repo)
 {
-    return kProtectedPackages.count(name) != 0;
+    if (repo == "android")  return "Android (Waydroid)";
+    if (repo == "windows")  return "Windows (Wine)";
+    if (repo == "macos")    return "macOS (Reef)";
+    if (repo == "appimage") return "AppImage (Portable)";
+    if (repo == "flatpak")  return "Flatpak (Flathub)";
+    if (repo == "aur")      return "AUR";
+    if (repo == "apt")      return "Debian (APT)";
+    if (repo == "deb")      return "Debian (.deb)";
+    if (repo == "main" || repo == "contrib" || repo == "non-free" || repo == "non-free-firmware")
+        return "Debian (" + repo + ")";
+    return repo;
+}
+
+static bool isExternalRuntimeRepo(const std::string& repo)
+{
+    return repo == "android" || repo == "windows" || repo == "macos"
+        || repo == "appimage" || repo == "flatpak";
 }
 
 // Cached once per process — avoids reading services.conf ~150 times per page load.
@@ -231,6 +240,32 @@ static bool reefInstalledFast()
     return std::filesystem::exists("/usr/bin/reef", ec);
 }
 
+static bool flatpakInstalledFast()
+{
+    std::error_code ec;
+    return std::filesystem::exists("/usr/bin/flatpak", ec)
+        || std::filesystem::exists("/usr/local/bin/flatpak", ec);
+}
+
+static bool appImageInstalledFast()
+{
+    std::error_code ec;
+    const char* home = std::getenv("HOME");
+    if (!home || !*home)
+        return false;
+    const std::string h(home);
+    if (std::filesystem::exists(h + "/.local/share/cutefish-appimage/installed.json", ec))
+        return true;
+    const std::string appsDir = h + "/Applications";
+    if (!std::filesystem::is_directory(appsDir, ec))
+        return false;
+    for (const auto& entry : std::filesystem::directory_iterator(appsDir, ec)) {
+        if (entry.path().extension() == ".AppImage")
+            return true;
+    }
+    return false;
+}
+
 static std::string localeCode()
 {
     return isPortugueseLocale() ? "pt" : "en";
@@ -332,10 +367,11 @@ set -e
 CACHE="$1"
 URL="$2"
 SYS_ICONS="$3"
+CAT_NAME="$4"
 mkdir -p "$CACHE/icons"
-TMP="$CACHE/apps.json.tmp"
-ETAG="$CACHE/apps.etag"
-OLD="$CACHE/apps.json"
+TMP="$CACHE/${CAT_NAME}.tmp"
+ETAG="$CACHE/${CAT_NAME}.etag"
+OLD="$CACHE/${CAT_NAME}"
 
 CURL_ARGS=(-fsSL --connect-timeout 5 --max-time 15 -A "CutefishAppCenter/2.0")
 if [ -f "$ETAG" ] && [ -f "$OLD" ]; then
@@ -396,7 +432,7 @@ if [ "$changed" = "1" ]; then
     echo "SYNC_CHANGED"
 fi
 )";
-        m_process.start("/bin/bash", {"-c", script, "sync", cache, url, kSystemIconDir});
+        m_process.start("/bin/bash", {"-c", script, "sync", cache, url, kSystemIconDir, backend::catalogCacheFilename()});
     }
 
     std::function<void()> onUpdated;
@@ -452,19 +488,31 @@ public:
             arr.push_back({{"key", s.key}, {"source", s.source}, {"package", s.package}});
 
         static const std::string pyScript = R"(
-import glob, json, os, subprocess, sys
+import glob, json, os, shutil, subprocess, sys
 
 specs = json.loads(sys.argv[1])
 home = os.path.expanduser("~")
 
-# 1. Single pacman -Qq call (~10 ms)
-try:
-    pac = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True, timeout=5).stdout.split())
-except Exception:
-    pac = set()
+# 1. Single native package query (~10 ms): pacman on Arch, dpkg-query on Debian
+native_pkgs = set()
+is_debian = os.path.exists("/usr/bin/dpkg-query") and not os.path.exists("/usr/bin/pacman")
+if os.path.exists("/usr/bin/pacman"):
+    try:
+        native_pkgs = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True, timeout=5).stdout.split())
+    except Exception:
+        pass
+elif os.path.exists("/usr/bin/dpkg-query"):
+    try:
+        out = subprocess.run(["dpkg-query", "-W", "-f=${Status}\t${Package}\n"], capture_output=True, text=True, timeout=8).stdout
+        for line in out.splitlines():
+            parts = line.split("\t", 1)
+            if len(parts) == 2 and parts[0].strip() == "install ok installed":
+                native_pkgs.add(parts[1].strip())
+    except Exception:
+        pass
 
 # 2. Android installed state (Waydroid)
-waydroid_ready = os.path.exists("/usr/bin/waydroid") and os.path.exists("/var/lib/waydroid/waydroid.cfg")
+waydroid_ready = shutil.which("waydroid") is not None and os.path.exists("/var/lib/waydroid/waydroid.cfg")
 android_pkgs = set()
 if waydroid_ready:
     sf = os.path.join(home, ".local/share/cutefish-android/installed.json")
@@ -500,40 +548,68 @@ if reef_ready:
         except Exception:
             pass
 
-# 4. Built-in key mappings (mirrors legacy keys if package field omitted)
-KEY_MAP = {
-    "browser-chromium": ("pacman", "chromium"),
-    "browser-firefox": ("pacman", "firefox"),
-    "browser-chrome": ("pacman", "google-chrome"),
-    "browser-brave": ("pacman", "brave-bin"),
-    "browser-opera": ("pacman", "opera"),
-    "browser-edge": ("pacman", "microsoft-edge-stable-bin"),
-    "browser-vivaldi": ("pacman", "vivaldi"),
-    "tools-1password": ("pacman", "1password"),
-    "tools-vscode": ("pacman", "visual-studio-code-bin"),
-    "tools-docker": ("pacman", "docker"),
-    "tools-telegram": ("pacman", "telegram-desktop"),
-    "tools-discord": ("pacman", "discord"),
-    "tools-spotify": ("pacman", "spotify"),
-    "tools-vlc": ("pacman", "vlc"),
-    "tools-libreoffice": ("pacman", "libreoffice-fresh"),
-    "tools-gimp": ("pacman", "gimp"),
-    "tools-obs": ("pacman", "obs-studio"),
-    "tools-steam": ("pacman", "steam"),
-    "ai-chatgpt": ("pacman", "chatgpt-desktop"),
-    "ai-claude-desktop": ("pacman", "claude-desktop"),
-    "ai-claude-cli": ("npm", "@anthropic-ai/claude-code"),
-    "ai-opencode": ("npm", "opencode-ai"),
-    "ai-codex-cli": ("npm", "@openai/codex"),
-    "ai-codex-gui": ("pacman", "chatgpt-bin"),
+# 3c. Flatpak installed state
+flatpak_ready = shutil.which("flatpak") is not None
+flatpak_pkgs = set()
+if flatpak_ready:
+    try:
+        out = subprocess.run(["flatpak", "list", "--app", "--columns=application"], capture_output=True, text=True, timeout=6).stdout
+        flatpak_pkgs = set(x.strip() for x in out.splitlines() if x.strip())
+    except Exception:
+        pass
+
+# 3d. AppImage installed state
+appimage_pkgs = set()
+aisf = os.path.join(home, ".local/share/cutefish-appimage/installed.json")
+if os.path.exists(aisf):
+    try:
+        for aid, info in json.load(open(aisf)).items():
+            fpath = info.get("file", "")
+            if not fpath or os.path.exists(fpath):
+                appimage_pkgs.add(aid)
+    except Exception:
+        pass
+
+# 4. Built-in key mappings for script/file keys across distros
+SCRIPT_MAP = {
     "ai-grok": ("file", [os.path.join(home, ".grok/bin/grok"), os.path.join(home, ".local/bin/grok")]),
     "ai-agy": ("file", [os.path.join(home, ".local/bin/agy")]),
     "ai-antigravity": ("file", ["/usr/bin/antigravity"]),
     "ai-antigravity-ide": ("file", ["/usr/bin/antigravity-ide"]),
+    "ai-codex-gui": ("file", ["/usr/share/applications/codex.desktop"]),
     "compat-waydroid": ("waydroid", ""),
-    "compat-wine": ("pacman", "wine"),
-    "compat-bottles": ("pacman", "bottles"),
-    "compat-winboat": ("pacman", "winboat-bin"),
+    "compat-flatpak": ("flatpak", ""),
+    "compat-reef": ("reef", ""),
+    "compat-wine": ("file", ["/usr/bin/wine"]),
+}
+ARCH_KEY_MAP = {
+    "browser-chromium": ("native", "chromium"),
+    "browser-firefox": ("native", "firefox"),
+    "browser-chrome": ("native", "google-chrome"),
+    "browser-brave": ("native", "brave-bin"),
+    "browser-opera": ("native", "opera"),
+    "browser-edge": ("native", "microsoft-edge-stable-bin"),
+    "browser-vivaldi": ("native", "vivaldi"),
+    "tools-1password": ("native", "1password"),
+    "tools-vscode": ("native", "visual-studio-code-bin"),
+    "tools-docker": ("native", "docker"),
+    "tools-telegram": ("native", "telegram-desktop"),
+    "tools-discord": ("native", "discord"),
+    "tools-spotify": ("native", "spotify"),
+    "tools-vlc": ("native", "vlc"),
+    "tools-libreoffice": ("native", "libreoffice-fresh"),
+    "tools-gimp": ("native", "gimp"),
+    "tools-obs": ("native", "obs-studio"),
+    "tools-steam": ("native", "steam"),
+    "ai-chatgpt": ("native", "chatgpt-desktop"),
+    "ai-claude-desktop": ("native", "claude-desktop"),
+    "ai-claude-cli": ("npm", "@anthropic-ai/claude-code"),
+    "ai-opencode": ("npm", "opencode-ai"),
+    "ai-codex-cli": ("npm", "@openai/codex"),
+    "ai-codex-gui": ("native", "chatgpt-bin"),
+    "compat-wine": ("native", "wine"),
+    "compat-bottles": ("native", "bottles"),
+    "compat-winboat": ("native", "winboat-bin"),
 }
 
 def npm_installed(pkg):
@@ -549,26 +625,43 @@ for s in specs:
     ok = False
     if key == "compat-waydroid":
         ok = waydroid_ready
+    elif key == "compat-flatpak":
+        ok = flatpak_ready
+    elif key == "compat-reef":
+        ok = reef_ready
     elif src == "android":
         ok = waydroid_ready and (pkg in android_pkgs)
     elif src == "windows":
         ok = pkg in win_pkgs
     elif src == "macos":
         ok = reef_ready and (pkg in macos_pkgs)
-    elif key in KEY_MAP:
-        kind, target = KEY_MAP[key]
-        if kind == "pacman":
-            ok = target in pac
-        elif kind == "npm":
-            ok = npm_installed(target)
-        elif kind == "file":
+    elif src == "flatpak":
+        ok = flatpak_ready and (pkg in flatpak_pkgs)
+    elif src == "appimage":
+        ok = pkg in appimage_pkgs
+    elif src == "npm":
+        ok = npm_installed(pkg)
+    elif key in SCRIPT_MAP and (src == "script" or is_debian):
+        kind, target = SCRIPT_MAP[key]
+        if kind == "file":
             ok = any(os.path.exists(p) for p in target)
         elif kind == "waydroid":
             ok = waydroid_ready
-    elif src == "npm":
-        ok = npm_installed(pkg)
+        elif kind == "flatpak":
+            ok = flatpak_ready
+        elif kind == "reef":
+            ok = reef_ready
+    elif not is_debian and key in ARCH_KEY_MAP:
+        kind, target = ARCH_KEY_MAP[key]
+        if kind == "native":
+            ok = target in native_pkgs
+        elif kind == "npm":
+            ok = npm_installed(target)
+    elif not is_debian and key in SCRIPT_MAP:
+        kind, target = SCRIPT_MAP[key]
+        ok = any(os.path.exists(p) for p in target) if kind == "file" else False
     else:
-        ok = pkg in pac
+        ok = pkg in native_pkgs
     if ok:
         print(key)
 )";
@@ -864,11 +957,7 @@ public:
 
         std::string sub = version;
         if (!m_source.empty()) {
-            const std::string srcNice = (m_source == "macos") ? "macOS (Reef)"
-                                      : (m_source == "aur")   ? "AUR"
-                                      : (m_source == "android") ? "Android (Waydroid)"
-                                      : (m_source == "windows") ? "Windows (Wine)"
-                                                                : m_source;
+            const std::string srcNice = repoDisplayLabel(m_source);
             sub = sub.empty() ? srcNice : (sub + "  ·  " + srcNice);
         }
         m_subtitle = infoCol->addChild<Label>(sub);
@@ -959,9 +1048,7 @@ public:
         };
 
         // Kick off async metadata & screenshot fetch
-        if (m_source == "pacman" || m_source == "extra" || m_source == "core"
-            || m_source == "multilib" || m_source == "installed"
-            || m_source == "aur" || m_source == "macos") {
+        if (m_source != "android" && m_source != "windows" && m_source != "curated" && !m_source.empty()) {
             m_runner = std::make_unique<CommandRunner>();
             m_runner->onFinished = [this](const std::string& output, const std::string&, bool ok) {
                 m_loadingLabel->setVisible(false);
@@ -969,7 +1056,7 @@ public:
                     return;
                 applyDetailsJson(output);
             };
-            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh",
+            m_runner->run(backend::helperPath("run-install.sh"),
                           {"app-details", m_source, m_pkgId, localeCode()});
         } else {
             m_loadingLabel->setVisible(false);
@@ -1238,8 +1325,8 @@ private:
             if (m_onStateChanged) m_onStateChanged();
         };
         const std::string pkg = m_app.package.empty() ? m_app.key : m_app.package;
-        const std::string src = m_app.source.empty() ? "pacman" : m_app.source;
-        m_dialog->run("/usr/local/lib/cutefish-extras/run-install.sh",
+        const std::string src = m_app.source.empty() ? backend::nativeRepoKey() : m_app.source;
+        m_dialog->run(backend::helperPath("run-install.sh"),
                       {"update-pkg", src, pkg}, m_button, [this](bool ok) {
                           if (ok) {
                               m_updateInfo.clear();
@@ -1275,12 +1362,14 @@ private:
             } else {
                 args = {"install-pkg", "windows", m_app.package, m_app.meta, m_app.name, iconBasename(m_app.icon)};
             }
+        } else if (m_app.source == "deb" && !m_app.package.empty()) {
+            args = {wasInstalled ? (m_app.key + "-remove") : m_app.key};
         } else if (m_app.source == "script" || m_app.source.empty() || m_app.package.empty()) {
             args = {wasInstalled ? (m_app.key + "-remove") : m_app.key};
         } else {
             args = {wasInstalled ? "remove-pkg" : "install-pkg", m_app.source, m_app.package};
         }
-        m_dialog->run("/usr/local/lib/cutefish-extras/run-install.sh",
+        m_dialog->run(backend::helperPath("run-install.sh"),
                       args, m_button, [this, wasInstalled](bool ok) {
                           if (ok) {
                               m_installed = !wasInstalled;
@@ -1306,6 +1395,15 @@ private:
     std::function<void()> m_onUpdated;
     std::function<void()> m_onStateChanged;
 };
+
+static std::string resolveActionSource(const Package& pkg, bool isCommunityTab)
+{
+    if (isExternalRuntimeRepo(pkg.repository))
+        return pkg.repository;
+    if (pkg.repository == "aur" || isCommunityTab)
+        return backend::communityRepoKey();
+    return backend::nativeRepoKey();
+}
 
 class PackageRow : public ListRow
 {
@@ -1344,21 +1442,17 @@ public:
         };
     }
 
-    void setPackage(const Package& package, bool aur,
+    void setPackage(const Package& package, bool community,
                     std::function<void(bool)> onChanged,
                     std::function<void()> onDetails = {})
     {
         m_package = package;
-        m_aur = aur;
+        m_community = community;
         this->onChanged = std::move(onChanged);
         this->onOpenDetails = std::move(onDetails);
         m_icon->setSource(effectiveIconPath(package.iconPath));
         m_name->setText(package.name);
-        const std::string repoLabel = (package.repository == "android") ? "Android (Waydroid)"
-                                    : (package.repository == "windows") ? "Windows (Wine)"
-                                    : (package.repository == "macos")   ? "macOS (Reef)"
-                                                                        : package.repository;
-        m_detail->setText(package.version + "  ·  " + repoLabel);
+        m_detail->setText(package.version + "  ·  " + repoDisplayLabel(package.repository));
         m_description->setText(package.description);
         m_description->setVisible(!package.description.empty());
         refresh();
@@ -1377,9 +1471,8 @@ private:
 
     bool isSystemProtected() const
     {
-        return (m_package.repository != "android" && m_package.repository != "windows"
-                && m_package.repository != "macos")
-            && isProtected(canonicalId());
+        return !isExternalRuntimeRepo(m_package.repository)
+            && backend::isProtectedPackage(canonicalId());
     }
 
     void refresh()
@@ -1437,41 +1530,21 @@ private:
             if (onChanged) onChanged(m_package.installed);
         };
 
-        std::string program;
-        std::vector<std::string> args;
-        if (wasInstalled && m_package.repository == "android") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "android", targetId};
-        } else if (wasInstalled && m_package.repository == "windows") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "windows", targetId};
-        } else if (wasInstalled && m_package.repository == "macos") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "macos", targetId};
-        } else if (wasInstalled) {
-            program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", targetId};
-        } else if (m_package.repository == "macos") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"install-pkg", "macos", targetId};
-        } else if (m_aur) {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"install-pkg", "aur", targetId};
-        } else {
-            program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "install", targetId};
-        }
-        m_dialog->run(program, args, m_button, [this, wasInstalled](bool ok) {
-            if (ok)
-                m_package.installed = !wasInstalled;
-            refresh();
-            if (onChanged) onChanged(m_package.installed);
-        });
+        const std::string src = resolveActionSource(m_package, m_community);
+        const std::vector<std::string> args = {
+            wasInstalled ? "remove-pkg" : "install-pkg", src, targetId};
+        m_dialog->run(backend::helperPath("run-install.sh"), args, m_button,
+                      [this, wasInstalled](bool ok) {
+                          if (ok)
+                              m_package.installed = !wasInstalled;
+                          refresh();
+                          if (onChanged) onChanged(m_package.installed);
+                      });
     }
 
     Window& m_window;
     Package m_package;
-    bool m_aur = false;
+    bool m_community = false;
     ImageView* m_icon = nullptr;
     Label* m_name = nullptr;
     Label* m_detail = nullptr;
@@ -1483,7 +1556,7 @@ private:
     std::unique_ptr<base::Timer> m_confirmTimer;
 };
 
-enum class PackageTabMode { Installed, Pacman, Aur, MacOS };
+enum class PackageTabMode { Installed, Native, Community, AppImage, MacOS };
 
 class PackageTab : public ColumnLayout
 {
@@ -1494,14 +1567,29 @@ public:
         , m_mode(mode)
     {
         setSpacing(metrics::xs);
-        m_search = addChild<cutefish::ui::SearchField>(
-            m_mode == PackageTabMode::MacOS
-                ? tr("Search 3,900+ macOS apps (Homebrew Cask)…")
-                : (m_mode == PackageTabMode::Aur
-                       ? tr("Search 90,000+ AUR packages…")
-                       : (m_mode == PackageTabMode::Pacman
-                              ? tr("Search official Arch Linux packages…")
-                              : tr("Filter installed apps and packages…"))));
+        std::string placeholder;
+        switch (m_mode) {
+        case PackageTabMode::MacOS:
+            placeholder = tr("Search 3,900+ macOS apps (Homebrew Cask)…");
+            break;
+        case PackageTabMode::AppImage:
+            placeholder = tr("Search 1,200+ portable AppImage apps…");
+            break;
+        case PackageTabMode::Community:
+            placeholder = backend::isDebian()
+                ? tr("Search 2,500+ Flatpak apps (Flathub)…")
+                : tr("Search 90,000+ AUR packages…");
+            break;
+        case PackageTabMode::Native:
+            placeholder = backend::isDebian()
+                ? tr("Search official Debian APT packages…")
+                : tr("Search official Arch Linux packages…");
+            break;
+        case PackageTabMode::Installed:
+            placeholder = tr("Filter installed apps and packages…");
+            break;
+        }
+        m_search = addChild<cutefish::ui::SearchField>(std::move(placeholder));
         m_search->setLayoutHints({.fillWidth = true, .minimumWidth = 420});
         auto schedule = [this] {
             m_debounce->start(std::chrono::milliseconds(
@@ -1532,12 +1620,25 @@ public:
             fCol->setLayoutHints({.fillWidth = true});
 
             std::string fTitle, fSub;
-            if (m_mode == PackageTabMode::Pacman) {
-                fTitle = tr("★ Featured — Official Arch Linux Apps");
-                fSub = tr("Popular desktop apps with AppStream icons & previews · Type above to search all Arch repositories, or click any app for details.");
-            } else if (m_mode == PackageTabMode::Aur) {
-                fTitle = tr("★ Featured — Most Popular on AUR");
-                fSub = tr("Ranked by live AUR votes & popularity · Type above to search 90,000+ community packages, or click any app for details.");
+            if (m_mode == PackageTabMode::Native) {
+                if (backend::isDebian()) {
+                    fTitle = tr("★ Featured — Official Debian Apps");
+                    fSub = tr("Popular desktop apps from Debian repositories · Type above to search all APT packages, or click any app for details.");
+                } else {
+                    fTitle = tr("★ Featured — Official Arch Linux Apps");
+                    fSub = tr("Popular desktop apps with AppStream icons & previews · Type above to search all Arch repositories, or click any app for details.");
+                }
+            } else if (m_mode == PackageTabMode::Community) {
+                if (backend::isDebian()) {
+                    fTitle = tr("★ Featured — Popular Flatpak Apps (Flathub)");
+                    fSub = tr("Sandboxed Linux desktop apps from Flathub · Flatpak & Flathub are configured automatically on your first install.");
+                } else {
+                    fTitle = tr("★ Featured — Most Popular on AUR");
+                    fSub = tr("Ranked by live AUR votes & popularity · Type above to search 90,000+ community packages, or click any app for details.");
+                }
+            } else if (m_mode == PackageTabMode::AppImage) {
+                fTitle = tr("★ Featured — Portable AppImage Apps");
+                fSub = tr("Self-contained apps from AppImageHub with automatic desktop integration · Double-click any .AppImage or search above.");
             } else {
                 fTitle = tr("★ Featured — macOS Apps (Reef)");
                 fSub = tr("Verified Reef apps + top Homebrew Cask installs (30d) · Type above to search 3,900+ macOS apps, or click any app for details.");
@@ -1559,7 +1660,7 @@ public:
             if (row < m_packages.size()) {
                 auto* pkgRow = static_cast<PackageRow*>(item);
                 pkgRow->setPackage(
-                    m_packages[row], m_mode == PackageTabMode::Aur,
+                    m_packages[row], m_mode == PackageTabMode::Community,
                     [this, row](bool nowInstalled) {
                         if (m_mode == PackageTabMode::Installed) {
                             m_cacheLoaded = false;
@@ -1591,10 +1692,12 @@ private:
     void refreshFilterBar()
     {
         if (!m_filterBar) return;
+        const bool hasFlatpak = flatpakInstalledFast();
+        const bool hasAppImage = appImageInstalledFast();
         const bool hasAndroid = waydroidInstalledFast();
         const bool hasWindows = wineInstalledFast();
         const bool hasMacOS = reefInstalledFast();
-        if (!hasAndroid && !hasWindows && !hasMacOS) {
+        if (!hasFlatpak && !hasAppImage && !hasAndroid && !hasWindows && !hasMacOS) {
             m_filterBar->setVisible(false);
             m_activeFilter = "all";
             m_filterKeys = {"all"};
@@ -1602,6 +1705,14 @@ private:
         }
         std::vector<std::string> labels = {tr("All")};
         m_filterKeys = {"all"};
+        if (hasFlatpak) {
+            labels.push_back("Flatpak");
+            m_filterKeys.push_back("flatpak");
+        }
+        if (hasAppImage) {
+            labels.push_back("AppImage");
+            m_filterKeys.push_back("appimage");
+        }
         if (hasAndroid) {
             labels.push_back("Android");
             m_filterKeys.push_back("android");
@@ -1676,7 +1787,7 @@ private:
         if (m_runner && m_runner->isRunning())
             return;
         m_activeQuery = text;
-        if (!m_runner) m_runner = std::make_unique<CommandRunner>(m_mode == PackageTabMode::Aur ? 3 : 2);
+        if (!m_runner) m_runner = std::make_unique<CommandRunner>(m_mode == PackageTabMode::Community ? 3 : 2);
         m_runner->onFinished = [this](const std::string& output, const std::string& error, bool ok) {
             const std::string used = m_activeQuery;
             if (!ok) {
@@ -1687,26 +1798,34 @@ private:
                 m_cacheLoaded = true;
                 present(applyFilters(m_cache, m_search->text()));
             } else {
-                present(parseSearch(output, m_mode == PackageTabMode::Aur));
+                const std::string defRepo =
+                    (m_mode == PackageTabMode::Community) ? backend::communityRepoKey()
+                  : (m_mode == PackageTabMode::AppImage)  ? "appimage"
+                  : (m_mode == PackageTabMode::MacOS)     ? "macos"
+                                                          : backend::nativeRepoKey();
+                present(parseSearch(output, defRepo));
             }
             if (m_search->text() != used)
                 m_debounce->start(std::chrono::milliseconds(0));
         };
         const std::string lang = localeCode();
+        const std::string runner = backend::helperPath("run-install.sh");
         if (m_mode == PackageTabMode::Installed) {
-            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"list-installed"});
-        } else if (m_mode == PackageTabMode::Aur) {
+            m_runner->run(runner, {"list-installed"});
+        } else if (m_mode == PackageTabMode::Community) {
             if (text.empty())
-                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"featured-aur", lang});
+                m_runner->run(runner, {"featured-community", lang});
             else
-                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-aur", text, lang});
+                m_runner->run(runner, {"search-community", text, lang});
+        } else if (m_mode == PackageTabMode::AppImage) {
+            m_runner->run(runner, {"search-appimage", text, lang});
         } else if (m_mode == PackageTabMode::MacOS) {
-            m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-macos", text, lang});
+            m_runner->run(runner, {"search-macos", text, lang});
         } else {
             if (text.empty())
-                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"featured-pacman", lang});
+                m_runner->run(runner, {"featured-native", lang});
             else
-                m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"search-pacman", text, lang});
+                m_runner->run(runner, {"search-native", text, lang});
         }
     }
 
@@ -1717,14 +1836,22 @@ private:
             m_status->setText(
                 std::to_string(m_packages.size()) + " "
                 + tr("featured apps · type above to search 3,900+ Homebrew Cask apps"));
-        } else if (m_mode == PackageTabMode::Aur && m_search->text().empty()) {
+        } else if (m_mode == PackageTabMode::AppImage && m_search->text().empty()) {
             m_status->setText(
                 std::to_string(m_packages.size()) + " "
-                + tr("featured apps · type above to search 90,000+ AUR packages"));
-        } else if (m_mode == PackageTabMode::Pacman && m_search->text().empty()) {
+                + tr("featured apps · type above to search 1,200+ AppImageHub apps"));
+        } else if (m_mode == PackageTabMode::Community && m_search->text().empty()) {
             m_status->setText(
                 std::to_string(m_packages.size()) + " "
-                + tr("featured apps · type above to search all Arch repositories"));
+                + (backend::isDebian()
+                       ? tr("featured apps · type above to search 2,500+ Flathub apps")
+                       : tr("featured apps · type above to search 90,000+ AUR packages")));
+        } else if (m_mode == PackageTabMode::Native && m_search->text().empty()) {
+            m_status->setText(
+                std::to_string(m_packages.size()) + " "
+                + (backend::isDebian()
+                       ? tr("featured apps · type above to search all Debian APT repositories")
+                       : tr("featured apps · type above to search all Arch repositories")));
         } else {
             m_status->setText(std::to_string(m_packages.size()) + " " + tr("packages"));
         }
@@ -1737,14 +1864,9 @@ private:
         if (row >= m_packages.size()) return;
         const Package pkg = m_packages[row];
         const std::string id = pkg.id.empty() ? pkg.name : pkg.id;
-        const std::string src = (pkg.repository == "macos")   ? "macos"
-                              : (pkg.repository == "android") ? "android"
-                              : (pkg.repository == "windows") ? "windows"
-                              : (m_mode == PackageTabMode::Aur) ? "aur"
-                                                                : "pacman";
-        const bool prot = (pkg.repository != "android" && pkg.repository != "windows"
-                           && pkg.repository != "macos")
-                       && isProtected(id);
+        const std::string src = resolveActionSource(pkg, m_mode == PackageTabMode::Community);
+        const bool prot = !isExternalRuntimeRepo(pkg.repository)
+                       && backend::isProtectedPackage(id);
         const std::string btnText = prot ? std::string(tr("System"))
                                          : (pkg.installed ? std::string(tr("Uninstall"))
                                                           : std::string(tr("Install")));
@@ -1785,49 +1907,29 @@ private:
         const bool wasInstalled = pkg.installed;
         m_installDialog.reset();
         m_installDialog = std::make_unique<InstallDialog>(m_window, pkg.name);
-        std::string program;
-        std::vector<std::string> args;
-        if (wasInstalled && pkg.repository == "android") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "android", targetId};
-        } else if (wasInstalled && pkg.repository == "windows") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "windows", targetId};
-        } else if (wasInstalled && pkg.repository == "macos") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"remove-pkg", "macos", targetId};
-        } else if (wasInstalled) {
-            program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "remove", targetId};
-        } else if (pkg.repository == "macos") {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"install-pkg", "macos", targetId};
-        } else if (m_mode == PackageTabMode::Aur) {
-            program = "/usr/local/lib/cutefish-extras/run-install.sh";
-            args = {"install-pkg", "aur", targetId};
-        } else {
-            program = "/usr/bin/sudo";
-            args = {"-n", "/usr/local/lib/cutefish-extras/pacman-wrapper.sh", "install", targetId};
-        }
-        m_installDialog->run(program, args, nullptr, [this, targetId, wasInstalled](bool ok) {
-            if (!ok) return;
-            if (m_mode == PackageTabMode::Installed) {
-                m_cacheLoaded = false;
-                query();
-            } else {
-                for (auto& p : m_packages) {
-                    const std::string pid = p.id.empty() ? p.name : p.id;
-                    if (pid == targetId)
-                        p.installed = !wasInstalled;
-                }
-                m_list->reload();
-            }
-        });
+        const std::string src = resolveActionSource(pkg, m_mode == PackageTabMode::Community);
+        const std::vector<std::string> args = {
+            wasInstalled ? "remove-pkg" : "install-pkg", src, targetId};
+        m_installDialog->run(backend::helperPath("run-install.sh"), args, nullptr,
+                             [this, targetId, wasInstalled](bool ok) {
+                                 if (!ok) return;
+                                 if (m_mode == PackageTabMode::Installed) {
+                                     m_cacheLoaded = false;
+                                     query();
+                                 } else {
+                                     for (auto& p : m_packages) {
+                                         const std::string pid = p.id.empty() ? p.name : p.id;
+                                         if (pid == targetId)
+                                             p.installed = !wasInstalled;
+                                     }
+                                     m_list->reload();
+                                 }
+                             });
     }
 
     Window& m_window;
     std::string m_title;
-    PackageTabMode m_mode = PackageTabMode::Pacman;
+    PackageTabMode m_mode = PackageTabMode::Native;
     bool m_cacheLoaded = false;
     std::string m_activeQuery;
     std::string m_activeFilter = "all";
@@ -1877,7 +1979,7 @@ public:
         m_item = item;
         m_onDone = std::move(onDone);
         m_name->setText(item.name);
-        m_detail->setText(item.oldVersion + "  →  " + item.newVersion + "  ·  " + item.source);
+        m_detail->setText(item.oldVersion + "  →  " + item.newVersion + "  ·  " + repoDisplayLabel(item.source));
         m_button->setText(tr("Update"));
         m_button->setEnabled(!m_dialogOpen);
     }
@@ -1894,7 +1996,7 @@ private:
             m_dialogOpen = false;
             m_button->setEnabled(true);
         };
-        m_dialog->run("/usr/local/lib/cutefish-extras/run-install.sh",
+        m_dialog->run(backend::helperPath("run-install.sh"),
                       {"update-pkg", m_item.source, m_item.name}, m_button,
                       [this](bool ok) {
                           m_dialogOpen = false;
@@ -1974,7 +2076,7 @@ public:
                 onUpdatesChanged(std::move(map));
             }
         };
-        m_runner->run("/usr/local/lib/cutefish-extras/run-install.sh", {"check-updates"});
+        m_runner->run(backend::helperPath("run-install.sh"), {"check-updates"});
     }
 
     std::function<void(std::unordered_map<std::string, std::string>)> onUpdatesChanged;
@@ -1991,7 +2093,7 @@ private:
             m_dialogOpen = false;
             m_updateAllBtn->setEnabled(!m_updates.empty());
         };
-        m_dialog->run("/usr/local/lib/cutefish-extras/run-install.sh", {"system-update"},
+        m_dialog->run(backend::helperPath("run-install.sh"), {"system-update"},
                       m_updateAllBtn, [this](bool) {
                           m_dialogOpen = false;
                           check();
@@ -2090,12 +2192,14 @@ public:
         header->setContent<HeaderTitle>(tr("App Center"), std::move(onAbout));
 
         tabBar = addChild<TabBar>(std::vector<std::string>{
-            tr("Apps"), tr("Updates"), tr("Installed"), tr("Pacman"), tr("AUR"), tr("macOS")});
+            tr("Apps"), tr("Updates"), tr("Installed"),
+            tr(backend::nativeTabLabel()), tr(backend::communityTabLabel()),
+            tr("AppImage"), tr("macOS")});
     }
 
     WindowHeader* header = nullptr;
     TabBar* tabBar = nullptr;
-    std::array<View*, 6> tabs{};
+    std::array<View*, 7> tabs{};
 
 protected:
     void paint(Painter& painter) override
@@ -2129,8 +2233,8 @@ AppCenterWindow::AppCenterWindow()
     : m_window(std::make_unique<Window>())
 {
     m_window->setTitle(tr("App Center"));
-    m_window->setMinimumSize({760, 520});
-    m_window->resize({940, 680});
+    m_window->setMinimumSize({820, 520});
+    m_window->resize({980, 680});
     m_window->setRestoreId("cutefish-appcenter");
 
     auto rootPtr = std::make_unique<AppCenterRoot>([this] { showAbout(); });
@@ -2155,13 +2259,14 @@ AppCenterWindow::AppCenterWindow()
         onUpdatesAvailable(std::move(updates));
     };
 
-    // Tab 2..5: Installed, Pacman, AUR, macOS (Reef / Homebrew Cask)
+    // Tab 2..6: Installed, Native (Pacman/APT), Community (AUR/Flatpak), AppImage, macOS (Reef)
     auto* installedTab = root->addChild<PackageTab>(*m_window, tr("Installed"), PackageTabMode::Installed);
-    auto* pacmanTab = root->addChild<PackageTab>(*m_window, tr("Pacman"), PackageTabMode::Pacman);
-    auto* aurTab = root->addChild<PackageTab>(*m_window, tr("AUR"), PackageTabMode::Aur);
+    auto* nativeTab = root->addChild<PackageTab>(*m_window, tr(backend::nativeTabLabel()), PackageTabMode::Native);
+    auto* communityTab = root->addChild<PackageTab>(*m_window, tr(backend::communityTabLabel()), PackageTabMode::Community);
+    auto* appImageTab = root->addChild<PackageTab>(*m_window, tr("AppImage"), PackageTabMode::AppImage);
     auto* macosTab = root->addChild<PackageTab>(*m_window, tr("macOS"), PackageTabMode::MacOS);
 
-    m_tabs = {m_curatedScroll, updatesTab, installedTab, pacmanTab, aurTab, macosTab};
+    m_tabs = {m_curatedScroll, updatesTab, installedTab, nativeTab, communityTab, appImageTab, macosTab};
     root->tabs = m_tabs;
 
     m_tabBar->onCurrentChanged = [this](int index) {
@@ -2206,9 +2311,10 @@ void AppCenterWindow::switchToTab(const std::string& name, const std::string& ac
     int idx = 0;
     if (name == "updates") idx = 1;
     else if (name == "installed") idx = 2;
-    else if (name == "pacman") idx = 3;
-    else if (name == "aur") idx = 4;
-    else if (name == "macos" || name == "reef" || name == "brew") idx = 5;
+    else if (name == "pacman" || name == "apt" || name == "native") idx = 3;
+    else if (name == "aur" || name == "flatpak" || name == "community") idx = 4;
+    else if (name == "appimage") idx = 5;
+    else if (name == "macos" || name == "reef" || name == "brew") idx = 6;
     m_tabBar->setCurrentIndex(idx, false);
     showTab(idx);
     if (idx == 0)
@@ -2230,10 +2336,29 @@ void AppCenterWindow::installLocalApk(const std::string& apkPath, const std::str
         if (auto* tab = dynamic_cast<PackageTab*>(m_tabs[2]))
             tab->activate();
     };
-    m_apkDialog->run("/usr/local/lib/cutefish-extras/waydroid-helper.sh",
+    m_apkDialog->run(backend::helperPath("waydroid-helper.sh"),
                      {"install-local", apkPath}, nullptr, [this](bool) {
                          refreshCurated();
                      });
+}
+
+void AppCenterWindow::installLocalAppImage(const std::string& appImagePath, const std::string& activationToken)
+{
+    activate(activationToken);
+    if (appImagePath.empty()) return;
+    const std::string fname = std::filesystem::path(appImagePath).filename().string();
+    m_appImageDialog.reset();
+    m_appImageDialog = std::make_unique<InstallDialog>(
+        *m_window, std::string(tr("Install AppImage")) + " — " + fname);
+    m_appImageDialog->onClosed = [this] {
+        refreshCurated();
+        if (auto* tab = dynamic_cast<PackageTab*>(m_tabs[2]))
+            tab->activate();
+    };
+    m_appImageDialog->run(backend::helperPath("appimage-helper.sh"),
+                          {"install-local", appImagePath}, nullptr, [this](bool) {
+                              refreshCurated();
+                          });
 }
 
 void AppCenterWindow::buildCurated()
@@ -2338,7 +2463,9 @@ void AppCenterWindow::updateTabLabels(size_t updateCount)
     std::string updatesLabel = tr("Updates");
     if (updateCount > 0)
         updatesLabel += " (" + std::to_string(updateCount) + ")";
-    m_tabBar->setItems({tr("Apps"), updatesLabel, tr("Installed"), tr("Pacman"), tr("AUR"), tr("macOS")});
+    m_tabBar->setItems({tr("Apps"), updatesLabel, tr("Installed"),
+                        tr(backend::nativeTabLabel()), tr(backend::communityTabLabel()),
+                        tr("AppImage"), tr("macOS")});
     m_tabBar->setCurrentIndex(current, false);
 }
 
@@ -2379,8 +2506,7 @@ void AppCenterWindow::showAbout()
     if (!m_about) {
         m_about = std::make_unique<AboutDialog>(m_window.get());
         m_about->setName(tr("App Center"));
-        m_about->setDescription(
-            tr("Cutefish OS (Arch Linux) — Beta 1\nArch Linux port & App Center by @mmlo"));
+        m_about->setDescription(backend::aboutDescription());
         m_about->setIconSource("cutefish-appcenter");
         m_about->setLink("https://github.com/mmlo/cutefish-appcenter");
     }

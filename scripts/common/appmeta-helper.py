@@ -6,11 +6,13 @@
 # Supports Pacman (with Arch AppStream), AUR (rpc/v5), macOS (Reef / Homebrew Cask),
 # and Curated catalog apps.
 
+import concurrent.futures
 import glob
 import gzip
 import hashlib
 import html
 import json
+import lzma
 import os
 import plistlib
 import re
@@ -21,12 +23,16 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
+EXTRAS_DIR = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(
     os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
     "cutefish", "appcenter"
 )
 APPSTREAM_CACHE = os.path.join(CACHE_DIR, "appstream-index.json")
+DEB_APPSTREAM_CACHE = os.path.join(CACHE_DIR, "deb-appstream-index.json")
 AUR_FEATURED_CACHE = os.path.join(CACHE_DIR, "aur-featured.json")
+FLATHUB_POPULAR_CACHE = os.path.join(CACHE_DIR, "flathub-popular.json")
+APPIMAGEHUB_CACHE = os.path.join(CACHE_DIR, "appimagehub-v1.json")
 BREW_ANALYTICS_CACHE = os.path.join(CACHE_DIR, "brew-analytics-30d.json")
 ICON_CACHE_DIR = os.path.join(CACHE_DIR, "icons")
 SHOT_CACHE_DIR = os.path.join(CACHE_DIR, "screenshots")
@@ -36,7 +42,7 @@ SYS_ICON_DIRS = [
 ]
 SWCATALOG_XML_DIR = "/usr/share/swcatalog/xml"
 SWCATALOG_ICON_DIR = "/usr/share/swcatalog/icons"
-REEF_HELPER = "/usr/local/lib/cutefish-extras/reef-helper.sh"
+REEF_HELPER = os.path.join(EXTRAS_DIR, "reef-helper.sh")
 
 os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(ICON_CACHE_DIR, exist_ok=True)
@@ -61,6 +67,58 @@ AUR_FEATURED_POOL = [
     "anydesk-bin", "zoom", "slack-desktop", "ayugram-desktop-bin",
     "microsoft-edge-stable-bin", "opera", "winboat-bin", "chatgpt-desktop",
     "claude-desktop", "vscodium-bin", "stremio", "onlyoffice-bin",
+]
+
+APT_FEATURED = [
+    "firefox-esr", "firefox", "chromium", "obs-studio", "gimp", "blender",
+    "kdenlive", "inkscape", "libreoffice", "vlc", "audacity",
+    "telegram-desktop", "krita", "godot3", "thunderbird", "qbittorrent",
+    "handbrake", "xournalpp", "darktable", "keepassxc", "gparted",
+    "filezilla", "remmina", "mpv",
+]
+
+FLATPAK_FEATURED_FALLBACK = [
+    ("com.spotify.Client", "Spotify", "Music streaming service", "https://www.spotify.com"),
+    ("com.discordapp.Discord", "Discord", "Voice, video and text communication", "https://discord.com"),
+    ("com.valvesoftware.Steam", "Steam", "Manage and play games", "https://store.steampowered.com"),
+    ("com.obsproject.Studio", "OBS Studio", "Live streaming and video recording", "https://obsproject.com"),
+    ("org.gimp.GIMP", "GIMP", "Create images and edit photographs", "https://www.gimp.org"),
+    ("org.blender.Blender", "Blender", "Free and open source 3D creation suite", "https://www.blender.org"),
+    ("org.videolan.VLC", "VLC", "Media player for audio and video", "https://www.videolan.org"),
+    ("org.mozilla.firefox", "Firefox", "Fast, Private & Safe Web Browser", "https://www.mozilla.org"),
+    ("com.brave.Browser", "Brave", "Privacy-focused web browser", "https://brave.com"),
+    ("com.visualstudio.code", "Visual Studio Code", "Code editing. Redefined.", "https://code.visualstudio.com"),
+    ("org.libreoffice.LibreOffice", "LibreOffice", "Powerful office productivity suite", "https://www.libreoffice.org"),
+    ("com.usebottles.bottles", "Bottles", "Run Windows software on Linux with Wine", "https://usebottles.com"),
+    ("md.obsidian.Obsidian", "Obsidian", "Markdown knowledge base & notes", "https://obsidian.md"),
+    ("org.telegram.desktop", "Telegram", "Fast and secure desktop messaging", "https://desktop.telegram.org"),
+    ("com.github.flxzt.rnote", "Rnote", "Sketch and take handwritten notes", "https://rnote.flxzt.net"),
+    ("org.kde.kdenlive", "Kdenlive", "Non-linear video editor", "https://kdenlive.org"),
+    ("org.inkscape.Inkscape", "Inkscape", "Vector graphics editor", "https://inkscape.org"),
+    ("org.localsend.localsend_app", "LocalSend", "Share files to nearby devices", "https://localsend.org"),
+]
+
+APPIMAGE_FEATURED = [
+    ("obsidian", "Obsidian", "Markdown knowledge base and note-taking app", "https://obsidian.md"),
+    ("localsend", "LocalSend", "Share files cleanly over local Wi-Fi (AirDrop alternative)", "https://localsend.org"),
+    ("krita", "Krita", "Digital painting and illustration studio", "https://krita.org"),
+    ("freecad", "FreeCAD", "Parametric 3D CAD modeler", "https://www.freecad.org"),
+    ("shotcut", "Shotcut", "Cross-platform non-linear video editor", "https://shotcut.org"),
+    ("audacity", "Audacity", "Multi-track audio editor and recorder", "https://www.audacityteam.org"),
+    ("losslesscut", "LosslessCut", "Fast lossless video and audio trimmer", "https://mifi.no/losslesscut"),
+    ("beekeeper-studio", "Beekeeper Studio", "Modern SQL editor and database manager", "https://www.beekeeperstudio.io"),
+    ("bruno", "Bruno", "Fast, Git-friendly open-source API client", "https://www.usebruno.com"),
+    ("logseq", "Logseq", "Privacy-first open-source knowledge graph & outliner", "https://logseq.com"),
+    ("appflowy", "AppFlowy", "Open-source Notion alternative workspace", "https://appflowy.io"),
+    ("cherry-studio", "Cherry Studio", "Multi-provider desktop AI client", "https://cherry-ai.com"),
+    ("nextcloud", "Nextcloud Desktop", "Sync files with your Nextcloud server", "https://nextcloud.com"),
+    ("vesktop", "Vesktop", "Custom Discord desktop client with Vencord", "https://github.com/Vencord/Vesktop"),
+    ("joplin", "Joplin", "Open-source note-taking and to-do app with sync", "https://joplinapp.org"),
+    ("freetube", "FreeTube", "Private YouTube desktop client", "https://freetubeapp.io"),
+    ("zen-browser", "Zen Browser", "Privacy-focused, feature-packed Firefox browser", "https://zen-browser.app"),
+    ("standardnotes", "Standard Notes", "End-to-end encrypted notes app", "https://standardnotes.com"),
+    ("cura", "UltiMaker Cura", "3D printing slicer", "https://ultimaker.com/software/ultimaker-cura"),
+    ("superslicer", "SuperSlicer", "G-code generator for 3D printers", "https://github.com/supermerill/SuperSlicer"),
 ]
 
 # Official Reef tested apps (https://cutefish.org/reef/apps) + verified in Cutefish Arch
@@ -120,6 +178,28 @@ LOCAL_ICON_MAP = {
     "bottles": "bottles.svg",
     "heroic-games-launcher-bin": "heroic.png",
     "heroic": "heroic.png",
+    "firefox-esr": "firefox.png",
+    "com.spotify.Client": "spotify.png",
+    "com.discordapp.Discord": "discord.png",
+    "com.valvesoftware.Steam": "steam.png",
+    "com.obsproject.Studio": "obs-studio.png",
+    "org.gimp.GIMP": "gimp.png",
+    "org.videolan.VLC": "vlc.png",
+    "org.mozilla.firefox": "firefox.png",
+    "com.brave.Browser": "brave.png",
+    "com.opera.Opera": "opera.png",
+    "com.visualstudio.code": "vscode.png",
+    "code": "vscode.png",
+    "org.libreoffice.LibreOffice": "libreoffice.png",
+    "libreoffice": "libreoffice.png",
+    "com.usebottles.bottles": "bottles.svg",
+    "org.telegram.desktop": "telegram.png",
+    "com.github.flxzt.rnote": "rnote.png",
+    "org.localsend.localsend_app": "localsend.png",
+    "localsend": "localsend.png",
+    "vesktop": "vesktop.png",
+    "zen-browser": "zen-browser.png",
+    "cherry-studio": "chatgpt.png",
 }
 
 
@@ -699,6 +779,466 @@ def scrape_homepage_media(homepage):
     return icon_url, shot_url
 
 
+def find_hicolor_icon(pkg):
+    """Best-effort icon lookup on Debian/Arch desktop icon themes & pixmaps."""
+    base = pkg.removesuffix("-esr").removesuffix("-bin")
+    for cand_name in (pkg, base):
+        for size in ("128x128", "64x64", "48x48", "scalable"):
+            ext = "svg" if size == "scalable" else "png"
+            p = f"/usr/share/icons/hicolor/{size}/apps/{cand_name}.{ext}"
+            if os.path.isfile(p):
+                return p
+        for ext in ("png", "svg", "xpm"):
+            p = f"/usr/share/pixmaps/{cand_name}.{ext}"
+            if os.path.isfile(p):
+                return p
+    return ""
+
+
+def load_debian_appstream():
+    """Lightweight parser for Debian DEP-11 AppStream catalogs (/var/lib/apt/lists/*dep11* and /usr/share/swcatalog)."""
+    files = sorted(
+        glob.glob("/var/lib/apt/lists/*dep11*Components-*.yml*")
+        + glob.glob("/usr/share/swcatalog/yaml/*.yml*")
+        + glob.glob("/usr/share/app-info/yaml/*.yml*")
+    )
+    if not files:
+        return {}
+    newest = max(os.path.getmtime(p) for p in files)
+    if os.path.isfile(DEB_APPSTREAM_CACHE) and os.path.getmtime(DEB_APPSTREAM_CACHE) >= newest:
+        try:
+            with open(DEB_APPSTREAM_CACHE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+
+    index = {}
+    for path in files:
+        try:
+            if path.endswith(".gz"):
+                fobj = gzip.open(path, "rt", encoding="utf-8", errors="ignore")
+            elif path.endswith(".xz"):
+                fobj = lzma.open(path, "rt", encoding="utf-8", errors="ignore")
+            else:
+                fobj = open(path, "rt", encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+
+        with fobj:
+            cur = None
+            section = ""
+            subsec = ""
+            for raw in fobj:
+                line = raw.rstrip("\n")
+                if line.startswith("---"):
+                    if cur and cur.get("pkg"):
+                        pkg = cur["pkg"]
+                        if pkg not in index or cur.get("type") == "desktop-application":
+                            index[pkg] = cur
+                    cur = {"pkg": "", "type": "", "n": "", "np": "", "s": "", "sp": "", "d": "", "dp": "", "u": "", "l": "", "sc": []}
+                    section = ""
+                    subsec = ""
+                    continue
+                if cur is None or not line.strip():
+                    continue
+                indent = len(line) - len(line.lstrip(" "))
+                s = line.strip()
+                if indent == 0:
+                    section = s.split(":", 1)[0]
+                    subsec = ""
+                    val = s.split(":", 1)[1].strip().strip("'\"") if ":" in s else ""
+                    if section == "Type":
+                        cur["type"] = val
+                    elif section == "Package":
+                        cur["pkg"] = val
+                    elif section == "ProjectLicense":
+                        cur["l"] = val
+                elif indent <= 2 and ":" in s:
+                    k, v = s.split(":", 1)
+                    v = v.strip().strip("'\"")
+                    if section == "Name":
+                        if k == "C" and not cur["n"]: cur["n"] = v
+                        elif k in ("pt_BR", "pt") and not cur["np"]: cur["np"] = v
+                    elif section == "Summary":
+                        if k == "C" and not cur["s"]: cur["s"] = v
+                        elif k in ("pt_BR", "pt") and not cur["sp"]: cur["sp"] = v
+                    elif section == "Description":
+                        clean_d = re.sub(r"<[^>]+>", " ", v)
+                        clean_d = re.sub(r"\s+", " ", clean_d).strip()
+                        if k == "C" and not cur["d"]: cur["d"] = clean_d
+                        elif k in ("pt_BR", "pt") and not cur["dp"]: cur["dp"] = clean_d
+                    elif section == "Url" and k == "homepage":
+                        cur["u"] = v
+                    elif section == "Screenshots":
+                        subsec = k
+                elif section == "Screenshots" and "url:" in s:
+                    m = re.search(r"url:\s*(\S+)", s)
+                    if m:
+                        u = m.group(1).strip("'\"")
+                        if u.startswith(("http://", "https://")) and u not in cur["sc"] and len(cur["sc"]) < 3:
+                            cur["sc"].append(u)
+            if cur and cur.get("pkg"):
+                pkg = cur["pkg"]
+                if pkg not in index or cur.get("type") == "desktop-application":
+                    index[pkg] = cur
+
+    try:
+        with open(DEB_APPSTREAM_CACHE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(index, f, separators=(",", ":"))
+        os.replace(DEB_APPSTREAM_CACHE + ".tmp", DEB_APPSTREAM_CACHE)
+    except Exception:
+        pass
+    return index
+
+
+def get_installed_dpkg():
+    installed = set()
+    try:
+        out = subprocess.run(
+            ["dpkg-query", "-W", "-f=${Status}\t${Package}\n"],
+            capture_output=True, text=True, timeout=8
+        ).stdout
+        for line in out.splitlines():
+            parts = line.split("\t", 1)
+            if len(parts) == 2 and parts[0].strip() == "install ok installed":
+                installed.add(parts[1].strip())
+    except Exception:
+        pass
+    return installed
+
+
+def apt_parse_records(pkg_names):
+    if not pkg_names:
+        return {}
+    p = subprocess.run(
+        ["apt-cache", "show", "--"] + pkg_names,
+        capture_output=True, text=True, timeout=15,
+        env={"LANG": "C", "LC_ALL": "C", "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    )
+    records = {}
+    cur = {}
+    in_desc = False
+    for line in p.stdout.splitlines():
+        if not line.strip():
+            pkg = cur.get("Package")
+            if pkg and pkg not in records:
+                records[pkg] = cur
+            cur = {}
+            in_desc = False
+            continue
+        if line[0].isspace():
+            if in_desc:
+                txt = line.strip()
+                if txt == ".":
+                    cur["LongDesc"] = cur.get("LongDesc", "") + "\n"
+                else:
+                    cur["LongDesc"] = (cur.get("LongDesc", "") + " " + txt).strip()
+            continue
+        in_desc = False
+        if ":" in line:
+            k, v = line.split(":", 1)
+            k, v = k.strip(), v.strip()
+            if k in ("Description", "Description-en"):
+                cur["Summary"] = v
+                in_desc = True
+            else:
+                cur[k] = v
+    if cur.get("Package") and cur["Package"] not in records:
+        records[cur["Package"]] = cur
+    return records
+
+
+def cmd_featured_apt(lang):
+    pt = is_pt(lang)
+    installed = get_installed_dpkg()
+    deb_as = load_debian_appstream()
+    records = apt_parse_records(APT_FEATURED)
+    for pkg in APT_FEATURED:
+        rec = records.get(pkg)
+        if not rec:
+            continue
+        meta = deb_as.get(pkg) or {}
+        name = (meta.get("np") if pt else meta.get("n")) or pkg
+        desc = (meta.get("sp") if pt else meta.get("s")) or rec.get("Summary", "")
+        icon = find_local_icon(pkg) or find_hicolor_icon(pkg)
+        ver = rec.get("Version", "")
+        sec = rec.get("Section", "apt").split("/")[0]
+        emit_rich("apt", pkg, name, ver, pkg in installed, icon, desc or sec)
+
+
+def cmd_search_apt(query, lang):
+    q = query.strip()
+    if len(q) < 2:
+        return
+    pt = is_pt(lang)
+    installed = get_installed_dpkg()
+    deb_as = load_debian_appstream()
+    p = subprocess.run(
+        ["apt-cache", "search", q], capture_output=True, text=True, timeout=15,
+        env={"LANG": "C", "LC_ALL": "C", "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    )
+    ql = q.lower()
+    raw_hits = []
+    for line in p.stdout.splitlines():
+        if " - " not in line:
+            continue
+        pkg, summary = line.split(" - ", 1)
+        pkg = pkg.strip()
+        if not pkg:
+            continue
+        meta = deb_as.get(pkg) or {}
+        has_as = 0 if meta else 1
+        exact = 0 if pkg.lower() == ql else (1 if pkg.lower().startswith(ql) else (2 if ql in pkg.lower() else 3))
+        raw_hits.append((exact, has_as, pkg.lower(), pkg, summary.strip()))
+    raw_hits.sort()
+    top = raw_hits[:80]
+    records = apt_parse_records([r[3] for r in top])
+    for _, _, _, pkg, summary in top:
+        rec = records.get(pkg) or {}
+        meta = deb_as.get(pkg) or {}
+        name = (meta.get("np") if pt else meta.get("n")) or pkg
+        display = f"{name} ({pkg})" if name.lower() != pkg.lower() else pkg
+        desc = (meta.get("sp") if pt else meta.get("s")) or rec.get("Summary") or summary
+        ver = rec.get("Version", "")
+        icon = find_local_icon(pkg) or find_hicolor_icon(pkg)
+        emit_rich("apt", pkg, display, ver, pkg in installed, icon, desc)
+
+
+def get_installed_flatpaks():
+    if not shutil.which("flatpak"):
+        return set()
+    try:
+        out = subprocess.run(
+            ["flatpak", "list", "--app", "--columns=application"],
+            capture_output=True, text=True, timeout=6
+        ).stdout
+        return {x.strip() for x in out.splitlines() if x.strip()}
+    except Exception:
+        return set()
+
+
+def batch_download_icons(items):
+    """Downloads missing remote icons concurrently (capped at ~1.5s total) into ICON_CACHE_DIR."""
+    tasks = []
+    for pkg_id, url in items:
+        if not url or not url.startswith(("http://", "https://")) or find_local_icon(pkg_id):
+            continue
+        safe = re.sub(r"[^a-zA-Z0-9._-]", "_", pkg_id)
+        tasks.append((pkg_id, url, os.path.join(ICON_CACHE_DIR, f"meta_{safe}")))
+    if not tasks:
+        return
+    def worker(t):
+        _, url, prefix = t
+        download_image(url, prefix, max_bytes=300_000)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(worker, t) for t in tasks[:24]]
+        concurrent.futures.wait(futs, timeout=2.5)
+
+
+def fetch_flathub_popular():
+    if os.path.isfile(FLATHUB_POPULAR_CACHE) and (time.time() - os.path.getmtime(FLATHUB_POPULAR_CACHE)) < 43200:
+        try:
+            data = json.load(open(FLATHUB_POPULAR_CACHE, encoding="utf-8"))
+            if data:
+                return data
+        except Exception:
+            pass
+    url = "https://flathub.org/api/v2/collection/popular?page=1&per_page=24"
+    p = subprocess.run(
+        ["curl", "-fsSL", "--compressed", "--connect-timeout", "6", "--max-time", "12",
+         "-A", "CutefishAppCenter/2.0", url],
+        capture_output=True, text=True
+    )
+    if p.returncode == 0 and p.stdout.strip():
+        try:
+            hits = json.loads(p.stdout).get("hits") or []
+            if hits:
+                with open(FLATHUB_POPULAR_CACHE + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(hits, f)
+                os.replace(FLATHUB_POPULAR_CACHE + ".tmp", FLATHUB_POPULAR_CACHE)
+                return hits
+        except Exception:
+            pass
+    return []
+
+
+def cmd_featured_flatpak(lang):
+    installed = get_installed_flatpaks()
+    hits = fetch_flathub_popular()
+    if hits:
+        batch_download_icons([(h.get("app_id", ""), h.get("icon", "")) for h in hits])
+        for h in hits[:24]:
+            aid = h.get("app_id") or ""
+            if not aid:
+                continue
+            name = h.get("name") or aid
+            summary = h.get("summary") or ""
+            icon = find_local_icon(aid)
+            emit_rich("flatpak", aid, name, "Flathub", aid in installed, icon, summary)
+        return
+    for aid, name, summary, _ in FLATPAK_FEATURED_FALLBACK:
+        emit_rich("flatpak", aid, name, "Flathub", aid in installed, find_local_icon(aid), summary)
+
+
+def cmd_search_flatpak(query, lang):
+    q = query.strip()
+    if len(q) < 2:
+        return
+    installed = get_installed_flatpaks()
+    loc = "pt" if is_pt(lang) else "en"
+    payload = json.dumps({"query": q})
+    url = f"https://flathub.org/api/v2/search?locale={loc}"
+    p = subprocess.run(
+        ["curl", "-fsSL", "--compressed", "--connect-timeout", "6", "--max-time", "15",
+         "-H", "Content-Type: application/json", "-A", "CutefishAppCenter/2.0",
+         "-d", payload, url],
+        capture_output=True, text=True
+    )
+    if p.returncode == 0 and p.stdout.strip():
+        try:
+            hits = json.loads(p.stdout).get("hits") or []
+            batch_download_icons([(h.get("app_id", ""), h.get("icon", "")) for h in hits[:24]])
+            for h in hits[:100]:
+                aid = h.get("app_id") or ""
+                if not aid:
+                    continue
+                name = h.get("name") or aid
+                summary = h.get("summary") or ""
+                icon = find_local_icon(aid)
+                emit_rich("flatpak", aid, name, "Flathub", aid in installed, icon, summary)
+            return
+        except Exception:
+            pass
+    if shutil.which("flatpak"):
+        p2 = subprocess.run(
+            ["flatpak", "search", "--columns=application,name,version,description", q],
+            capture_output=True, text=True, timeout=15
+        )
+        for line in p2.stdout.splitlines()[:100]:
+            cols = line.split("\t")
+            if len(cols) >= 2 and cols[0].strip():
+                aid = cols[0].strip()
+                name = cols[1].strip() or aid
+                ver = cols[2].strip() if len(cols) > 2 else "Flathub"
+                desc = cols[3].strip() if len(cols) > 3 else ""
+                emit_rich("flatpak", aid, name, ver or "Flathub", aid in installed, find_local_icon(aid), desc)
+
+
+def fetch_appimagehub_feed():
+    if os.path.isfile(APPIMAGEHUB_CACHE) and (time.time() - os.path.getmtime(APPIMAGEHUB_CACHE)) < 86400:
+        try:
+            data = json.load(open(APPIMAGEHUB_CACHE, encoding="utf-8"))
+            if data:
+                return data
+        except Exception:
+            pass
+    url = "https://appimage.github.io/feed.json"
+    p = subprocess.run(
+        ["curl", "-fsSL", "--compressed", "--connect-timeout", "6", "--max-time", "15",
+         "-A", "CutefishAppCenter/2.0", url],
+        capture_output=True, text=True
+    )
+    if p.returncode == 0 and p.stdout.strip():
+        try:
+            raw = json.loads(p.stdout)
+            items = raw.get("items") if isinstance(raw, dict) else raw
+            if isinstance(items, list) and items:
+                compact = []
+                for it in items:
+                    if not isinstance(it, dict) or not it.get("name"):
+                        continue
+                    compact.append({
+                        "n": it.get("name"),
+                        "d": it.get("description") or "",
+                        "ic": it.get("icons") or [],
+                        "l": it.get("links") or [],
+                        "sc": it.get("screenshots") or [],
+                    })
+                with open(APPIMAGEHUB_CACHE + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(compact, f, separators=(",", ":"))
+                os.replace(APPIMAGEHUB_CACHE + ".tmp", APPIMAGEHUB_CACHE)
+                return compact
+        except Exception:
+            pass
+    return []
+
+
+def get_installed_appimages():
+    sf = os.path.expanduser("~/.local/share/cutefish-appimage/installed.json")
+    out = set()
+    if os.path.isfile(sf):
+        try:
+            for aid, info in json.load(open(sf, encoding="utf-8")).items():
+                fp = info.get("file", "")
+                if fp and os.path.isfile(fp):
+                    out.add(aid.lower())
+        except Exception:
+            pass
+    return out
+
+
+def appimage_slug(name):
+    return re.sub(r"[^a-z0-9._-]+", "-", str(name).lower()).strip("-")
+
+
+def cmd_search_appimage(query, lang):
+    q = query.strip().lower()
+    installed = get_installed_appimages()
+    feed = fetch_appimagehub_feed()
+
+    if not q:
+        by_slug = {appimage_slug(it["n"]): it for it in feed} if feed else {}
+        icon_jobs = []
+        for aid, name, summary, _ in APPIMAGE_FEATURED:
+            it = by_slug.get(aid) or {}
+            ics = it.get("ic") or []
+            if ics and isinstance(ics[0], str):
+                u = ics[0] if ics[0].startswith("http") else f"https://appimage.github.io/database/{ics[0].lstrip('/')}"
+                icon_jobs.append((aid, u))
+        batch_download_icons(icon_jobs)
+        for aid, name, summary, _ in APPIMAGE_FEATURED:
+            it = by_slug.get(aid) or {}
+            desc = (it.get("d") or summary).replace("\n", " ").strip()
+            emit_rich("appimage", aid, name, "AppImage", aid in installed, find_local_icon(aid), desc)
+        return
+
+    if len(q) < 2:
+        return
+    matches = []
+    seen = set()
+    for aid, name, summary, _ in APPIMAGE_FEATURED:
+        if q in aid or q in name.lower() or q in summary.lower():
+            score = 0 if (aid == q or name.lower() == q) else (1 if aid.startswith(q) or name.lower().startswith(q) else 2)
+            matches.append((score, aid, name, summary, ""))
+            seen.add(aid)
+
+    for it in feed:
+        name = str(it.get("n") or "")
+        aid = appimage_slug(name)
+        if not aid or aid in seen:
+            continue
+        desc = str(it.get("d") or "")
+        nl, dl = name.lower(), desc.lower()
+        # Only include entries that carry a GitHub or Download link so installs actually resolve!
+        has_link = any(isinstance(l, dict) and l.get("type") in ("GitHub", "Download") for l in (it.get("l") or []))
+        if not has_link:
+            continue
+        if q in nl or q in dl:
+            score = 0 if nl == q else (1 if nl.startswith(q) else (2 if q in nl else 3))
+            ics = it.get("ic") or []
+            iu = ""
+            if ics and isinstance(ics[0], str):
+                iu = ics[0] if ics[0].startswith("http") else f"https://appimage.github.io/database/{ics[0].lstrip('/')}"
+            matches.append((score, aid, name, desc, iu))
+            seen.add(aid)
+
+    matches.sort(key=lambda x: (x[0], x[1]))
+    top = matches[:80]
+    batch_download_icons([(m[1], m[4]) for m in top[:24] if m[4]])
+    for _, aid, name, desc, _ in top:
+        emit_rich("appimage", aid, name, "AppImage", aid in installed, find_local_icon(aid), desc)
+
+
 def cmd_details(source, pkg_id, lang):
     pt = is_pt(lang)
     appstream = load_appstream()
@@ -720,7 +1260,7 @@ def cmd_details(source, pkg_id, lang):
     }
     shot_urls = []
 
-    if source in ("pacman", "extra", "core", "multilib", "installed"):
+    if source in ("pacman", "extra", "core", "multilib", "installed") and shutil.which("pacman"):
         p = subprocess.run(["pacman", "-Si", pkg_id], capture_output=True, text=True, timeout=10)
         if p.returncode != 0:
             p = subprocess.run(["pacman", "-Qi", pkg_id], capture_output=True, text=True, timeout=10)
@@ -742,6 +1282,82 @@ def cmd_details(source, pkg_id, lang):
         out["size"] = f"{dl_sz} / {inst_sz}" if dl_sz and inst_sz else (inst_sz or dl_sz)
         out["icon_path"] = meta.get("i") or find_local_icon(pkg_id)
         shot_urls = list(meta.get("sc") or [])[:3]
+
+    elif source in ("apt", "main", "contrib", "non-free", "non-free-firmware", "deb") or (
+            source == "installed" and shutil.which("apt-cache")):
+        deb_as = load_debian_appstream()
+        rec = apt_parse_records([pkg_id]).get(pkg_id) or {}
+        meta = deb_as.get(pkg_id) or {}
+        out["name"] = (meta.get("np") if pt else meta.get("n")) or pkg_id
+        out["version"] = rec.get("Version", "")
+        out["repo_label"] = f"Debian ({rec.get('Section', 'apt').split('/')[0]})" if rec.get("Section") else "Debian (APT)"
+        out["summary"] = (meta.get("sp") if pt else meta.get("s")) or rec.get("Summary", "")
+        out["description"] = (meta.get("dp") if pt else meta.get("d")) or rec.get("LongDesc") or out["summary"]
+        out["homepage"] = meta.get("u") or rec.get("Homepage", "")
+        out["license"] = meta.get("l") or ""
+        out["maintainer"] = rec.get("Maintainer", "")
+        sz_kb = rec.get("Installed-Size", "")
+        if sz_kb.isdigit():
+            out["size"] = f"{int(sz_kb) / 1024.0:.1f} MB" if int(sz_kb) >= 1024 else f"{sz_kb} KB"
+        out["icon_path"] = find_local_icon(pkg_id) or find_hicolor_icon(pkg_id)
+        shot_urls = list(meta.get("sc") or [])[:3]
+
+    elif source == "flatpak":
+        out["repo_label"] = "Flatpak (Flathub)"
+        url = f"https://flathub.org/api/v2/appstream/{urllib.parse.quote(pkg_id, safe='')}"
+        p = subprocess.run(["curl", "-fsSL", "--compressed", "--connect-timeout", "6", "--max-time", "12",
+                            "-A", "CutefishAppCenter/2.0", url], capture_output=True, text=True)
+        if p.returncode == 0 and p.stdout.strip():
+            try:
+                fd = json.loads(p.stdout)
+                out["name"] = fd.get("name") or pkg_id
+                out["summary"] = fd.get("summary") or ""
+                out["description"] = re.sub(r"<[^>]+>", " ", fd.get("description") or out["summary"]).strip()
+                out["license"] = fd.get("project_license") or ""
+                out["maintainer"] = fd.get("developer_name") or ""
+                urls = fd.get("urls") or {}
+                out["homepage"] = urls.get("homepage") or ""
+                rels = fd.get("releases") or []
+                if rels and isinstance(rels[0], dict):
+                    out["version"] = rels[0].get("version") or ""
+                ic_u = fd.get("icon") or ""
+                out["icon_path"] = find_local_icon(pkg_id)
+                if not out["icon_path"] and ic_u:
+                    safe = re.sub(r"[^a-zA-Z0-9._-]", "_", pkg_id)
+                    out["icon_path"] = download_image(ic_u, os.path.join(ICON_CACHE_DIR, f"meta_{safe}"), max_bytes=400_000)
+                for sc in (fd.get("screenshots") or [])[:3]:
+                    if not isinstance(sc, dict): continue
+                    sizes = sc.get("sizes") or []
+                    if sizes and isinstance(sizes[0], dict) and sizes[0].get("src"):
+                        shot_urls.append(sizes[0]["src"])
+            except Exception:
+                pass
+        if not out["icon_path"]:
+            out["icon_path"] = find_local_icon(pkg_id)
+
+    elif source == "appimage":
+        out["repo_label"] = "AppImage (Portable)"
+        feed = fetch_appimagehub_feed()
+        by_slug = {appimage_slug(it["n"]): it for it in feed} if feed else {}
+        it = by_slug.get(pkg_id.removeprefix("local:").lower()) or {}
+        for aid, name, summary, hp in APPIMAGE_FEATURED:
+            if aid == pkg_id:
+                out["name"] = name
+                out["summary"] = summary
+                out["homepage"] = hp
+                break
+        if it:
+            out["name"] = it.get("n") or out["name"]
+            out["description"] = it.get("d") or out["summary"]
+            for link in (it.get("l") or []):
+                if isinstance(link, dict) and link.get("type") in ("Home", "GitHub") and not out["homepage"]:
+                    out["homepage"] = link.get("url") or ""
+            for sc in (it.get("sc") or [])[:3]:
+                if isinstance(sc, str):
+                    shot_urls.append(sc if sc.startswith("http") else f"https://appimage.github.io/database/{sc.lstrip('/')}")
+        if not out["description"]:
+            out["description"] = out["summary"] or "Portable Linux AppImage application (installed into ~/Applications)."
+        out["icon_path"] = find_local_icon(pkg_id)
 
     elif source == "aur":
         url = "https://aur.archlinux.org/rpc/v5/info?arg[]=" + urllib.parse.quote(pkg_id)
@@ -865,12 +1481,22 @@ def main():
         cmd_featured_aur(sys.argv[2] if len(sys.argv) > 2 else "en")
     elif cmd == "search-aur":
         cmd_search_aur(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "en")
+    elif cmd == "featured-apt":
+        cmd_featured_apt(sys.argv[2] if len(sys.argv) > 2 else "en")
+    elif cmd == "search-apt":
+        cmd_search_apt(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "en")
+    elif cmd == "featured-flatpak":
+        cmd_featured_flatpak(sys.argv[2] if len(sys.argv) > 2 else "en")
+    elif cmd == "search-flatpak":
+        cmd_search_flatpak(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "en")
+    elif cmd == "search-appimage":
+        cmd_search_appimage(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "en")
     elif cmd == "search-macos":
         cmd_search_macos(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "en")
     elif cmd == "details":
         cmd_details(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "en")
     else:
-        sys.stderr.write("Usage: appmeta-helper.py {featured-pacman|search-pacman|featured-aur|search-aur|search-macos|details} ...\n")
+        sys.stderr.write("Usage: appmeta-helper.py {featured-pacman|search-pacman|featured-aur|search-aur|featured-apt|search-apt|featured-flatpak|search-flatpak|search-appimage|search-macos|details} ...\n")
         sys.exit(1)
 
 

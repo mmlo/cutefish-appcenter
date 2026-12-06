@@ -1,0 +1,8 @@
+cutefish-appcenter (1.1.0-1) unstable; urgency=medium
+
+  * Add multi-distro backend supporting Debian (APT, Flatpak/Flathub, AppImage,
+    Waydroid, Wine, and Cutefish Reef) alongside Arch Linux.
+  * Add Polkit policy and /usr/libexec/cutefish-appcenter Debian wrapper helpers.
+  * Integrate native .AppImage installation and AppImageHub search.
+
+ -- mmlo <https://github.com/mmlo>  Sun, 06 Dec 2026 20:00:00 +0000

@@ -1,0 +1,36 @@
+Source: cutefish-appcenter
+Section: utils
+Priority: optional
+Maintainer: mmlo <https://github.com/mmlo>
+Build-Depends:
+ cmake,
+ debhelper-compat (= 13),
+ cutefish-toolkit,
+ nlohmann-json3-dev,
+ gettext,
+ pkg-config,
+Standards-Version: 4.7.0
+Homepage: https://github.com/mmlo/cutefish-appcenter
+Rules-Requires-Root: no
+
+Package: cutefish-appcenter
+Architecture: any
+Depends:
+ cutefish-toolkit,
+ python3,
+ curl,
+ jq,
+ apt,
+ polkitd | policykit-1,
+ desktop-file-utils,
+ ${misc:Depends},
+ ${shlibs:Depends},
+Recommends:
+ flatpak,
+ appstream,
+ libfuse2t64 | libfuse2,
+ ca-certificates,
+Description: Unified App Center for Cutefish OS
+ Native Cutefish desktop application center supporting official Debian APT
+ packages, Flathub Flatpaks, portable AppImage integration, Android apps via
+ Waydroid, Windows apps via Wine, and macOS apps via Cutefish Reef.

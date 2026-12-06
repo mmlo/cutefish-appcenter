@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "backend.h"
 #include "base/dbus.h"
 #include "base/i18n.h"
 #include "ui/application.h"
@@ -18,19 +19,21 @@ static constexpr const char* kPath = "/AppCenter";
 static void printHelp(const char* program)
 {
     printf("Usage: %s [options]\n"
-           "Cutefish App Center for Arch Linux\n"
+           "Cutefish App Center (%s Edition)\n"
            "\n"
            "Options:\n"
-           "  -h, --help                 Display this help\n"
-           "  --tab <name>               Open tab (apps|updates|installed|pacman|aur)\n"
-           "  --install-apk <file.apk>   Install an Android APK via Waydroid\n",
-           program);
+           "  -h, --help                       Display this help\n"
+           "  --tab <name>                     Open tab (apps|updates|installed|pacman|apt|aur|flatpak|appimage|macos)\n"
+           "  --install-apk <file.apk>         Install an Android APK via Waydroid\n"
+           "  --install-appimage <file>        Install and integrate a portable AppImage\n",
+           program, appcenter::backend::isDebian() ? "Debian" : "Arch Linux");
 }
 
 int main(int argc, char** argv)
 {
     std::string tab;
     std::string apkPath;
+    std::string appImagePath;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -52,7 +55,9 @@ int main(int argc, char** argv)
         if (arg == "-h" || arg == "--help") {
             printHelp(argv[0]);
             return 0;
-        } else if (value("--tab", tab) || value("--install-apk", apkPath)) {
+        } else if (value("--tab", tab)
+                   || value("--install-apk", apkPath)
+                   || value("--install-appimage", appImagePath)) {
         } else {
             fprintf(stderr, "Unknown option '%s'.\n", arg.c_str());
             return 1;
@@ -69,6 +74,8 @@ int main(int argc, char** argv)
         const std::string token = application.takeActivationToken();
         if (!apkPath.empty())
             existing.call("installApk", apkPath, token);
+        else if (!appImagePath.empty())
+            existing.call("installAppImage", appImagePath, token);
         else
             existing.call("switchToTab", tab, token);
         return 0;
@@ -82,12 +89,17 @@ int main(int argc, char** argv)
     object.addMethod("installApk", [&window](const std::string& path, const std::string& token) {
         window.installLocalApk(path, token);
     });
+    object.addMethod("installAppImage", [&window](const std::string& path, const std::string& token) {
+        window.installLocalAppImage(path, token);
+    });
     if (bus)
         object.publish();
 
     window.show();
     if (!apkPath.empty())
         window.installLocalApk(apkPath);
+    else if (!appImagePath.empty())
+        window.installLocalAppImage(appImagePath);
     else if (!tab.empty())
         window.switchToTab(tab);
 

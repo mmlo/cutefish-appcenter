@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Cutefish OS</vendor>
+  <vendor_url>https://github.com/mmlo/cutefish-appcenter</vendor_url>
+
+  <action id="org.cutefish.appcenter.apt-wrapper">
+    <description>Manage software packages and compatibility layers</description>
+    <description xml:lang="pt_BR">Gerenciar pacotes de software e camadas de compatibilidade</description>
+    <message>Authentication is required to install, update, or remove packages.</message>
+    <message xml:lang="pt_BR">Autenticação necessária para instalar, atualizar ou remover pacotes.</message>
+    <icon_name>cutefish-appcenter</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cutefish-appcenter/apt-wrapper.sh</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cutefish-appcenter
+Source: https://github.com/mmlo/cutefish-appcenter
+
+Files: *
+Copyright: 2026 Cutefish Arch Contributors <https://github.com/mmlo/cutefish-appcenter>
+License: BSD-3-Clause
+ On Debian systems, the complete text of the BSD 3-Clause License can be
+ found in "/usr/share/common-licenses/BSD".

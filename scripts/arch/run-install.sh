@@ -8,7 +8,7 @@ ARG3="${3:-}"
 ARG4="${4:-}"
 ARG5="${5:-}"
 ARG6="${6:-}"
-EXTRAS="/usr/local/lib/cutefish-extras"
+EXTRAS="$(cd "$(dirname "$0")" && pwd)"
 AUR="$HOME/aur"
 mkdir -p "$AUR"
 
@@ -326,23 +326,28 @@ case "$KEY" in
 
     # ─────────────── Declarative & Update Actions ───────────────
 
-    featured-pacman)
+    featured-pacman|featured-native)
         "$EXTRAS/appmeta-helper.py" featured-pacman "$ARG2"
         exit 0
         ;;
 
-    search-pacman)
+    search-pacman|search-native)
         "$EXTRAS/appmeta-helper.py" search-pacman "$ARG2" "$ARG3"
         exit 0
         ;;
 
-    featured-aur)
+    featured-aur|featured-community)
         "$EXTRAS/appmeta-helper.py" featured-aur "$ARG2"
         exit 0
         ;;
 
-    search-aur)
+    search-aur|search-community)
         "$EXTRAS/appmeta-helper.py" search-aur "$ARG2" "$ARG3"
+        exit 0
+        ;;
+
+    search-appimage)
+        "$EXTRAS/appmeta-helper.py" search-appimage "$ARG2" "$ARG3"
         exit 0
         ;;
 
@@ -367,6 +372,9 @@ case "$KEY" in
         fi
         if [ -x "$EXTRAS/reef-helper.sh" ]; then
             "$EXTRAS/reef-helper.sh" list-installed 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/appimage-helper.sh" ]; then
+            "$EXTRAS/appimage-helper.sh" list-installed 2>/dev/null || true
         fi
         pacman -Q 2>/dev/null | awk '{printf "pacman\t%s\t%s\t%s\n", $1, $2, $1}' || true
         exit 0
@@ -401,6 +409,9 @@ PY
         fi
         if [ -x "$EXTRAS/reef-helper.sh" ]; then
             "$EXTRAS/reef-helper.sh" check-updates 2>/dev/null || true
+        fi
+        if [ -x "$EXTRAS/appimage-helper.sh" ]; then
+            "$EXTRAS/appimage-helper.sh" check-updates 2>/dev/null || true
         fi
         exit 0
         ;;
@@ -447,18 +458,27 @@ PY
                 "$EXTRAS/reef-helper.sh" update "$app" || true
             done < <("$EXTRAS/reef-helper.sh" check-updates 2>/dev/null || true)
         fi
+        if [ -x "$EXTRAS/appimage-helper.sh" ]; then
+            while IFS=$'\t' read -r _src app _old _new; do
+                [ -n "$app" ] || continue
+                echo ""
+                echo "==> Updating AppImage app: $app..."
+                "$EXTRAS/appimage-helper.sh" update "$app" || true
+            done < <("$EXTRAS/appimage-helper.sh" check-updates 2>/dev/null || true)
+        fi
         ;;
 
     update-pkg)
         valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
         case "$ARG2" in
-            pacman)  pacman_install "$ARG3" ;;
-            aur)     aur_install "$ARG3" ;;
-            npm)     sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$ARG3@latest" ;;
-            android) "$EXTRAS/waydroid-helper.sh" update "$ARG3" ;;
-            windows) "$EXTRAS/wine-helper.sh" update "$ARG3" ;;
-            macos)   "$EXTRAS/reef-helper.sh" update "$ARG3" ;;
-            *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+            pacman)   pacman_install "$ARG3" ;;
+            aur)      aur_install "$ARG3" ;;
+            npm)      sudo -n "$EXTRAS/pacman-wrapper.sh" npm-install "$ARG3@latest" ;;
+            android)  "$EXTRAS/waydroid-helper.sh" update "$ARG3" ;;
+            windows)  "$EXTRAS/wine-helper.sh" update "$ARG3" ;;
+            macos)    "$EXTRAS/reef-helper.sh" update "$ARG3" ;;
+            appimage) "$EXTRAS/appimage-helper.sh" update "$ARG3" ;;
+            *)        echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
 
@@ -485,13 +505,14 @@ PY
     install-pkg)
         valid_pkg_name "$ARG3" || { echo "Invalid package name: $ARG3" >&2; exit 1; }
         case "$ARG2" in
-            pacman)  pacman_install "$ARG3" ;;
-            aur)     aur_install "$ARG3" ;;
-            npm)     npm_install "$ARG3" ;;
-            android) "$EXTRAS/waydroid-helper.sh" install "$ARG3" "$ARG4" "$ARG5" "$ARG6" ;;
-            windows) "$EXTRAS/wine-helper.sh" install "$ARG3" ;;
-            macos)   "$EXTRAS/reef-helper.sh" install "$ARG3" ;;
-            *)       echo "Unsupported source: $ARG2" >&2; exit 1 ;;
+            pacman)   pacman_install "$ARG3" ;;
+            aur)      aur_install "$ARG3" ;;
+            npm)      npm_install "$ARG3" ;;
+            android)  "$EXTRAS/waydroid-helper.sh" install "$ARG3" "$ARG4" "$ARG5" "$ARG6" ;;
+            windows)  "$EXTRAS/wine-helper.sh" install "$ARG3" ;;
+            macos)    "$EXTRAS/reef-helper.sh" install "$ARG3" ;;
+            appimage) "$EXTRAS/appimage-helper.sh" install "$ARG3" ;;
+            *)        echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac
         ;;
 
@@ -516,6 +537,10 @@ PY
             macos)
                 [[ -n "$ARG3" && "$ARG3" != *..* && "$ARG3" != */* ]] || { echo "Invalid macOS app: $ARG3" >&2; exit 1; }
                 "$EXTRAS/reef-helper.sh" remove "$ARG3"
+                ;;
+            appimage)
+                [[ -n "$ARG3" && "$ARG3" != *..* && "$ARG3" != */* ]] || { echo "Invalid AppImage app: $ARG3" >&2; exit 1; }
+                "$EXTRAS/appimage-helper.sh" remove "$ARG3"
                 ;;
             *)          echo "Unsupported source: $ARG2" >&2; exit 1 ;;
         esac

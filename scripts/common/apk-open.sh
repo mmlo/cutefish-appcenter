@@ -3,6 +3,8 @@
 # (only registered while Waydroid is installed). Falls back to terminal if headless.
 set -euo pipefail
 
+EXTRAS="$(cd "$(dirname "$0")" && pwd)"
+
 if [ "${1:-}" = "--run" ]; then
     shift
     APK="${1:-}"
@@ -11,7 +13,7 @@ if [ "${1:-}" = "--run" ]; then
         read -rp "Press Enter to close..." _
         exit 1
     fi
-    if /usr/local/lib/cutefish-extras/waydroid-helper.sh install-local "$APK"; then
+    if "$EXTRAS/waydroid-helper.sh" install-local "$APK"; then
         echo ""
         echo "✅ App installed! You can launch it from the menu or uninstall it in App Center → Installed → Android."
     else
@@ -32,7 +34,7 @@ if [ -x /usr/bin/cutefish-appcenter ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 if command -v cutefish-terminal >/dev/null 2>&1; then
-    exec cutefish-terminal -e /usr/local/lib/cutefish-extras/apk-open.sh --run "$APK_ABS"
+    exec cutefish-terminal -e "$EXTRAS/apk-open.sh" --run "$APK_ABS"
 else
-    exec /usr/local/lib/cutefish-extras/waydroid-helper.sh install-local "$APK_ABS"
+    exec "$EXTRAS/waydroid-helper.sh" install-local "$APK_ABS"
 fi

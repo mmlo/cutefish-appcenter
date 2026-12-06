@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install AppImage (Cutefish App Center)
+Name[pt_BR]=Instalar AppImage (Central de Aplicativos)
+Comment=Integrate and run portable Linux AppImage applications
+Comment[pt_BR]=Integre e execute aplicativos portáteis AppImage no Linux
+Exec=cutefish-appcenter --install-appimage %f
+Icon=cutefish-appcenter
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;
+NoDisplay=true
+Terminal=false
+StartupNotify=true

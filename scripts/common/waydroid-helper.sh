@@ -13,6 +13,24 @@ ICON_DIR_SYS="/usr/share/cutefish-appcenter/icons"
 ICON_DIR_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cutefish/appcenter/icons"
 mkdir -p "$STATE_DIR" "$APP_DIR"
 
+EXTRAS="$(cd "$(dirname "$0")" && pwd)"
+
+priv_wrapper() {
+    if [ -x "$EXTRAS/pacman-wrapper.sh" ]; then
+        sudo -n "$EXTRAS/pacman-wrapper.sh" "$@"
+    elif [ -x "$EXTRAS/apt-wrapper.sh" ]; then
+        if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+            "$EXTRAS/apt-wrapper.sh" "$@"
+        elif sudo -n "$EXTRAS/apt-wrapper.sh" "$@" 2>/dev/null; then
+            return 0
+        else
+            pkexec "$EXTRAS/apt-wrapper.sh" "$@"
+        fi
+    else
+        return 1
+    fi
+}
+
 ensure_waydroid_installed() {
     if ! command -v waydroid >/dev/null 2>&1 || [ ! -f /var/lib/waydroid/waydroid.cfg ]; then
         echo "ERROR: Waydroid is not installed or initialized. Install Waydroid first in App Center -> Compatibility." >&2
@@ -39,7 +57,7 @@ ensure_session_running() {
     ensure_waydroid_installed
     if ! systemctl is-active --quiet waydroid-container.service; then
         echo "Starting waydroid-container service..."
-        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-start
+        priv_wrapper waydroid-start
     fi
 
     if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
@@ -93,7 +111,7 @@ sync_desktop_entry() {
     local desktop="$APP_DIR/waydroid.${pkg}.desktop"
     local icon_path
     icon_path="$(resolve_icon_path "$icon_name")"
-    local launcher="/usr/local/lib/cutefish-extras/waydroid-helper.sh launch ${pkg}"
+    local launcher="${EXTRAS}/waydroid-helper.sh launch ${pkg}"
 
     # Wait briefly for Waydroid to finish writing both its .desktop and extracted PNG icon
     for _ in 1 2 3 4 5; do
@@ -238,12 +256,12 @@ case "$ACTION" in
         if waydroid status 2>/dev/null | grep -q "Session:[[:space:]]*RUNNING"; then
             if ! timeout 4 waydroid app list >/dev/null 2>&1; then
                 waydroid session stop >/dev/null 2>&1 || true
-                sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-restart >/dev/null 2>&1 || true
+                priv_wrapper waydroid-restart >/dev/null 2>&1 || true
             fi
         fi
         ensure_session_running
         # Clear ghost Android task left behind when a multi-window surface was closed via X
-        sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-force-stop "$PKG" >/dev/null 2>&1 || true
+        priv_wrapper waydroid-force-stop "$PKG" >/dev/null 2>&1 || true
         exec waydroid app launch "$PKG"
         ;;
 
@@ -323,7 +341,7 @@ PY
             for f in "$APP_DIR"/waydroid.*.desktop; do
                 [ -f "$f" ] || continue
                 p=$(basename "$f" .desktop | sed 's/^waydroid\.//')
-                sed -i "s|^Exec=waydroid app launch .*|Exec=/usr/local/lib/cutefish-extras/waydroid-helper.sh launch ${p}|" "$f" || true
+                sed -i "s|^Exec=waydroid app launch .*|Exec=${EXTRAS}/waydroid-helper.sh launch ${p}|" "$f" || true
             done
             update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
             echo "Installed / updated $(basename "$APK") in Waydroid."
@@ -405,7 +423,7 @@ PY
         [ -n "$PKG" ] || { echo "Usage: waydroid-helper.sh remove <pkgId>" >&2; exit 1; }
         ensure_session_running
         echo "Removing $PKG from Waydroid..."
-        if ! sudo -n /usr/local/lib/cutefish-extras/pacman-wrapper.sh waydroid-uninstall "$PKG"; then
+        if ! priv_wrapper waydroid-uninstall "$PKG"; then
             waydroid app remove "$PKG" || true
         fi
         rm -f "$APP_DIR/waydroid.${PKG}.desktop"
