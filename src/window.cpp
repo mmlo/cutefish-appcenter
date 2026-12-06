@@ -618,6 +618,7 @@ public:
 
         m_progressTimer = std::make_unique<base::Timer>(&Application::instance()->loop());
         m_progressTimer->onTimeout = [this] {
+            if (!isOpen() || !m_dots) return;
             static const char* kSpinner[] = {"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
             m_dotCount = (m_dotCount + 1) % 10;
             m_dots->setText(std::string(kSpinner[m_dotCount]) + "  " + tr("Processing…"));
@@ -634,7 +635,12 @@ public:
 
     ~InstallDialog() override
     {
-        stopProgress();
+        if (m_progressTimer) m_progressTimer->stop();
+        if (m_flushTimer) m_flushTimer->stop();
+        m_runner.onOutput = {};
+        m_runner.onFinished = {};
+        m_runner.onStartFailed = {};
+        onDone = {};
         m_runner.cancel();
     }
 
@@ -652,7 +658,8 @@ public:
         m_runner.onOutput = [this](std::string_view chunk) { append(chunk); };
         m_runner.onFinished = [this](const std::string&, const std::string&, bool ok) { finish(ok); };
         m_runner.onStartFailed = [this](const std::string& msg) {
-            m_status->setText(std::string("❌  ") + tr("Failed to start") + ": " + msg);
+            if (isOpen() && m_status)
+                m_status->setText(std::string("❌  ") + tr("Failed to start") + ": " + msg);
             append("\nERROR: " + msg + "\n");
             finish(false);
         };
@@ -667,7 +674,7 @@ private:
     {
         if (m_progressTimer) m_progressTimer->stop();
         if (m_flushTimer) m_flushTimer->stop();
-        if (m_dots) m_dots->setText("");
+        if (isOpen() && m_dots) m_dots->setText("");
     }
 
     static std::string stripAnsi(std::string_view input)
@@ -711,6 +718,7 @@ private:
 
     void rebuildDisplay()
     {
+        if (!isOpen() || !m_log) return;
         std::string display;
         display.reserve(m_lines.size() * 80);
         for (size_t i = 0; i < m_lines.size(); ++i) {
@@ -723,22 +731,26 @@ private:
     void finish(bool ok)
     {
         stopProgress();
-        if (ok) {
-            m_status->setText(std::string("✅  ") + tr("Finished successfully"));
-            append(std::string("\n✅ ") + tr("Done") + "\n");
-        } else {
-            if (m_status->text().find("Failed to start") == std::string::npos)
-                m_status->setText(std::string("❌  ") + tr("Failed or cancelled"));
-            append(std::string("\n❌ ") + tr("Process exited with errors") + "\n");
+        if (isOpen()) {
+            if (ok) {
+                if (m_status) m_status->setText(std::string("✅  ") + tr("Finished successfully"));
+                append(std::string("\n✅ ") + tr("Done") + "\n");
+            } else {
+                if (m_status && m_status->text().find("Failed to start") == std::string::npos)
+                    m_status->setText(std::string("❌  ") + tr("Failed or cancelled"));
+                append(std::string("\n❌ ") + tr("Process exited with errors") + "\n");
+            }
+            m_dirty = false;
+            rebuildDisplay();
+            if (m_cancel) m_cancel->setVisible(false);
+            if (m_close) {
+                m_close->setEnabled(true);
+                m_close->setPrimary(true);
+            }
+            if (window())
+                window()->activate();
         }
-        m_dirty = false;
-        rebuildDisplay();
-        m_cancel->setVisible(false);
-        m_close->setEnabled(true);
         if (m_button) m_button->setEnabled(true);
-        m_close->setPrimary(true);
-        if (window())
-            window()->activate();
         if (onDone) {
             auto done = std::move(onDone);
             onDone = {};
@@ -749,8 +761,10 @@ private:
     void cancel()
     {
         if (!m_runner.isRunning()) return;
-        m_status->setText(std::string("⏳  ") + tr("Cancelling…"));
-        m_cancel->setEnabled(false);
+        if (isOpen()) {
+            if (m_status) m_status->setText(std::string("⏳  ") + tr("Cancelling…"));
+            if (m_cancel) m_cancel->setEnabled(false);
+        }
         m_runner.cancel();
     }
 
