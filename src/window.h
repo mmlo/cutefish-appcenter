@@ -13,6 +13,7 @@
 namespace cutefish::ui {
 class AboutDialog;
 class Label;
+class Menu;
 class ScrollView;
 class TabBar;
 class View;
@@ -24,6 +25,7 @@ namespace appcenter {
 class CatalogSyncer;
 class InstallDialog;
 class InstalledChecker;
+class ReposDialog;
 
 class AppCenterWindow
 {
@@ -56,6 +58,9 @@ private:
 
     void buildCurated();
     void showTab(int index);
+    void showHeaderMenu(cutefish::ui::View* anchor);
+    void showRepositories();
+    void syncDatabases();
     void showAbout();
     void refreshCurated();
     void syncCatalog();
@@ -77,6 +82,9 @@ private:
     std::unique_ptr<CatalogSyncer> m_catalogSyncer;
     std::unique_ptr<InstallDialog> m_apkDialog;
     std::unique_ptr<InstallDialog> m_appImageDialog;
+    std::unique_ptr<InstallDialog> m_syncDialog;
+    std::unique_ptr<ReposDialog> m_reposDialog;
+    std::unique_ptr<cutefish::ui::Menu> m_headerMenu;
     std::unique_ptr<cutefish::ui::AboutDialog> m_about;
 };
 

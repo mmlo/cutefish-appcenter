@@ -242,3 +242,210 @@ msgstr "apps em destaque · digite acima para buscar 2.500+ apps do Flathub"
 
 msgid "featured apps · type above to search all Debian APT repositories"
 msgstr "apps em destaque · digite acima para buscar todos os repositórios APT"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Repositories & Mirrors…"
+msgstr "Repositórios e Mirrors…"
+
+msgid "Repositories & Fastest Mirror"
+msgstr "Repositórios e Mirror Mais Rápido"
+
+msgid "Sync Package Databases"
+msgstr "Sincronizar Base de Pacotes"
+
+msgid "Sync Databases"
+msgstr "Sincronizar Bases"
+
+msgid "Repositories"
+msgstr "Repositórios"
+
+msgid "Fastest Mirror"
+msgstr "Mirror Mais Rápido"
+
+msgid "Official Repositories"
+msgstr "Repositórios Oficiais"
+
+msgid "Third-Party Repositories"
+msgstr "Repositórios de Terceiros"
+
+msgid "Flatpak Remotes"
+msgstr "Fontes Flatpak"
+
+msgid "Required"
+msgstr "Obrigatório"
+
+msgid "Protected"
+msgstr "Protegido"
+
+msgid "Could not inspect official repositories."
+msgstr "Não foi possível inspecionar os repositórios oficiais."
+
+msgid "Base Debian main repository is protected. Toggle contrib, non-free, non-free-firmware, or trixie-backports as needed."
+msgstr "O repositório base main do Debian é protegido. Ative contrib, non-free, non-free-firmware ou trixie-backports conforme necessário."
+
+msgid "Core and Extra repositories are protected. Enable multilib for Steam, 32-bit games, and Wine."
+msgstr "Os repositórios Core e Extra são protegidos. Ative multilib para Steam, jogos 32-bit e Wine."
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "No third-party repositories configured."
+msgstr "Nenhum repositório de terceiros configurado."
+
+msgid "+ Add Repository…"
+msgstr "+ Adicionar Repositório…"
+
+msgid "Add Repository"
+msgstr "Adicionar Repositório"
+
+msgid "ID"
+msgstr "ID"
+
+msgid "URI"
+msgstr "URI"
+
+msgid "Suite"
+msgstr "Suíte"
+
+msgid "Components"
+msgstr "Componentes"
+
+msgid "GPG Key URL"
+msgstr "URL da Chave GPG"
+
+msgid "Optional HTTPS key URL"
+msgstr "URL HTTPS da chave (opcional)"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Server URL"
+msgstr "URL do Servidor"
+
+msgid "SigLevel"
+msgstr "SigLevel"
+
+msgid "Creates a DEB822 .sources entry and automatically rolls back if apt-get update fails."
+msgstr "Cria uma entrada DEB822 .sources e reverte automaticamente se o apt-get update falhar."
+
+msgid "Adds a [section] to pacman.conf and automatically rolls back if pacman -Sy fails."
+msgstr "Adiciona uma [seção] ao pacman.conf e reverte automaticamente se o pacman -Sy falhar."
+
+msgid "Please fill in all required repository fields."
+msgstr "Preencha todos os campos obrigatórios do repositório."
+
+msgid "Components cannot be empty (e.g. main)."
+msgstr "Componentes não podem ficar vazios (ex.: main)."
+
+msgid "Add"
+msgstr "Adicionar"
+
+msgid "+ Add Flatpak Remote…"
+msgstr "+ Adicionar Fonte Flatpak…"
+
+msgid "Add Flatpak Remote"
+msgstr "Adicionar Fonte Flatpak"
+
+msgid "Remote Name"
+msgstr "Nome da Fonte"
+
+msgid ".flatpakrepo URL"
+msgstr "URL .flatpakrepo"
+
+msgid "Enter a valid remote name and an https:// .flatpakrepo URL."
+msgstr "Informe um nome válido e uma URL .flatpakrepo começando com https://."
+
+msgid "No Flatpak remotes configured."
+msgstr "Nenhuma fonte Flatpak configurada."
+
+msgid "Not installed yet — add a remote below or install any Flatpak app to set up Flathub automatically."
+msgstr "Ainda não instalado — adicione uma fonte abaixo ou instale qualquer app Flatpak para configurar o Flathub automaticamente."
+
+msgid "Update Repository Component"
+msgstr "Atualizar Componente do Repositório"
+
+msgid "Update Pacman Repository"
+msgstr "Atualizar Repositório Pacman"
+
+msgid "Update Repository"
+msgstr "Atualizar Repositório"
+
+msgid "Remove Repository"
+msgstr "Remover Repositório"
+
+msgid "Update Flatpak Remote"
+msgstr "Atualizar Fonte Flatpak"
+
+msgid "Remove Flatpak Remote"
+msgstr "Remover Fonte Flatpak"
+
+msgid "Loading configured repositories…"
+msgstr "Carregando repositórios configurados…"
+
+msgid "Current Mirror"
+msgstr "Mirror Atual"
+
+msgid "Primary Server"
+msgstr "Servidor Principal"
+
+msgid "Default"
+msgstr "Padrão"
+
+msgid "Detected Country"
+msgstr "País Detectado"
+
+msgid "Connection Speed Benchmark"
+msgstr "Teste de Velocidade de Conexão"
+
+msgid "Testing Mirrors…"
+msgstr "Testando Mirrors…"
+
+msgid "Test Fastest Mirrors"
+msgstr "Testar Mirrors Mais Rápidos"
+
+msgid "Apply Fastest Mirror"
+msgstr "Aplicar Mirror Mais Rápido"
+
+msgid "Apply Top 5 Fastest Mirrors"
+msgstr "Aplicar Top 5 Mirrors"
+
+msgid "Measuring latency and download speed across regional mirrors…"
+msgstr "Medindo latência e velocidade de download em mirrors regionais…"
+
+msgid "Run a quick live download test against nearby mirrors to pick the fastest server for your connection."
+msgstr "Execute um teste rápido de download em mirrors próximos para escolher o servidor mais rápido para sua conexão."
+
+msgid "Ranked by lowest total download time and highest throughput. Changes verify and roll back automatically on error."
+msgstr "Ranqueado pelo menor tempo total e maior velocidade. Alterações são verificadas e revertidas automaticamente em caso de erro."
+
+msgid "Fastest Mirrors Ranked"
+msgstr "Mirrors Mais Rápidos (Ranking)"
+
+msgid "Active"
+msgstr "Ativo"
+
+msgid "Use"
+msgstr "Usar"
+
+msgid "Switch Mirror"
+msgstr "Trocar Mirror"
+
+msgid "Testing mirror"
+msgstr "Testando mirror"
+
+msgid "Mirror benchmark failed or no reachable mirrors responded."
+msgstr "Falha no benchmark ou nenhum mirror acessível respondeu."
+
+msgid "Failed to launch mirror benchmark helper."
+msgstr "Falha ao iniciar o assistente de benchmark de mirrors."
+
+msgid "Flatpak"
+msgstr "Flatpak"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Status"
+msgstr "Status"

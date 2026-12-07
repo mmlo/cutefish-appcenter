@@ -315,6 +315,64 @@ case "$KEY" in
         exit 0
         ;;
 
+    repo-list)
+        "$EXTRAS/repo-helper.py" list
+        exit 0
+        ;;
+
+    repo-benchmark)
+        "$EXTRAS/repo-helper.py" benchmark-mirrors "$ARG2"
+        exit 0
+        ;;
+
+    repo-sync)
+        run_root sync
+        ;;
+
+    repo-set-component)
+        run_root repo-set-component "$ARG2" "$ARG3"
+        ;;
+
+    repo-toggle)
+        run_root repo-toggle "$ARG2" "$ARG3"
+        ;;
+
+    repo-add)
+        run_root repo-add "$ARG2" "$ARG3" "$ARG4" "$ARG5" "$ARG6"
+        ;;
+
+    repo-remove)
+        run_root repo-remove "$ARG2"
+        ;;
+
+    mirror-set)
+        run_root mirror-set "${@:2}"
+        ;;
+
+    flatpak-remote-toggle)
+        if [ "${ARG4:-}" = "user" ]; then
+            if [ "$ARG3" = "enable" ]; then
+                flatpak remote-modify --user --enable "$ARG2"
+            else
+                flatpak remote-modify --user --disable "$ARG2"
+            fi
+        else
+            run_root flatpak-remote-toggle "$ARG2" "$ARG3"
+        fi
+        ;;
+
+    flatpak-remote-add)
+        run_root flatpak-remote-add "$ARG2" "$ARG3"
+        ;;
+
+    flatpak-remote-remove)
+        if [ "${ARG3:-}" = "user" ]; then
+            flatpak remote-delete --user --force "$ARG2"
+        else
+            run_root flatpak-remote-remove "$ARG2"
+        fi
+        ;;
+
     list-installed)
         # source\tid\tversion\tdisplay_name
         [ -x "$EXTRAS/waydroid-helper.sh" ] && "$EXTRAS/waydroid-helper.sh" list-installed 2>/dev/null || true

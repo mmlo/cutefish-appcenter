@@ -14,6 +14,10 @@ Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for 
 - **Curated Catalog (Cache-First Remote Sync):** Instant offline load with per-distro background sync (`catalog/apps.json` on Arch, `catalog/apps-debian.json` on Debian).
 - **Cross-Platform Ecosystem:** Native packages (`pacman`/`AUR` or `APT`/`Flatpak`), portable `.AppImage` integration (`~/Applications/`, `.desktop`/icon extraction, automatic `APPIMAGE_EXTRACT_AND_RUN=1` fallback when `libfuse.so.2` is absent on FUSE3 systems), Android apps via Waydroid (`--install-apk`), Windows apps via Wine, and macOS `.app` bundles via Cutefish Reef.
 - **Updates & Installed Tabs:** Unified update checker and conditional filter pills (`Flatpak`, `AppImage`, `Android`, `Windows`, `macOS`, `Packages`).
+- **Repositories & Fastest Mirror Manager (`≡` menu):**
+  - Toggle official components (`contrib`, `non-free`, `non-free-firmware`, `trixie-backports` on Debian; `multilib` on Arch Linux) while locking protected base repositories.
+  - Manage third-party repositories (`.sources`/`.list` on Debian, `pacman.conf` sections on Arch) and Flatpak remotes with **automatic backup & rollback** if verification (`apt-get update -o APT::Update::Error-Mode=any` / `pacman -Sy`) fails.
+  - Live **Fastest Mirror Benchmark** testing nearby mirrors against your connection for latency and throughput, applying the fastest Debian mirror (leaving `debian-security` intact) or Top 5 Arch HTTPS mirrors in one click.
 - **Hardened Privilege Boundaries:**
   - Arch Linux: `/usr/local/lib/cutefish-extras/pacman-wrapper.sh`
   - Debian: `/usr/libexec/cutefish-appcenter/apt-wrapper.sh` backed by Polkit (`org.cutefish.appcenter.policy`).

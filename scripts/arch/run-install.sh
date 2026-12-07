@@ -361,6 +361,60 @@ case "$KEY" in
         exit 0
         ;;
 
+    repo-list)
+        "$EXTRAS/repo-helper.py" list
+        exit 0
+        ;;
+
+    repo-benchmark)
+        "$EXTRAS/repo-helper.py" benchmark-mirrors "$ARG2"
+        exit 0
+        ;;
+
+    repo-sync)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" repo-sync
+        ;;
+
+    repo-toggle)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" repo-toggle "$ARG2" "$ARG3"
+        ;;
+
+    repo-add)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" repo-add "$ARG2" "$ARG3" "$ARG4"
+        ;;
+
+    repo-remove)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" repo-remove "$ARG2"
+        ;;
+
+    mirror-set)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" mirror-set "${@:2}"
+        ;;
+
+    flatpak-remote-toggle)
+        if [ "${ARG4:-}" = "user" ]; then
+            if [ "$ARG3" = "enable" ]; then
+                flatpak remote-modify --user --enable "$ARG2"
+            else
+                flatpak remote-modify --user --disable "$ARG2"
+            fi
+        else
+            sudo -n "$EXTRAS/pacman-wrapper.sh" flatpak-remote-toggle "$ARG2" "$ARG3"
+        fi
+        ;;
+
+    flatpak-remote-add)
+        sudo -n "$EXTRAS/pacman-wrapper.sh" flatpak-remote-add "$ARG2" "$ARG3"
+        ;;
+
+    flatpak-remote-remove)
+        if [ "${ARG3:-}" = "user" ]; then
+            flatpak remote-delete --user --force "$ARG2"
+        else
+            sudo -n "$EXTRAS/pacman-wrapper.sh" flatpak-remote-remove "$ARG2"
+        fi
+        ;;
+
     list-installed)
         # Unified Installed list for App Center -> Installed tab:
         # source\tid\tversion\tdisplay_name

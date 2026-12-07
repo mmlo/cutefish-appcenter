@@ -59,6 +59,7 @@ add_library(appcenter-ui STATIC
     src/widgets/searchfield.cpp
     src/widgets/sections.cpp
     src/widgets/standardbutton.cpp
+    src/repos_dialog.cpp
     src/window.cpp
 )
 target_include_directories(appcenter-ui PUBLIC src)
@@ -89,6 +90,7 @@ install(PROGRAMS
     scripts/common/appimage-helper.sh
     scripts/common/appimage-open.sh
     scripts/common/appmeta-helper.py
+    scripts/common/repo-helper.py
     scripts/common/apk-open.sh
     scripts/common/exe-open.sh
     DESTINATION ${_APPCENTER_INSTALL_EXTRAS_DIR}

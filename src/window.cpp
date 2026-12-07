@@ -4,6 +4,7 @@
 #include "window.h"
 #include "backend.h"
 #include "packages.h"
+#include "repos_dialog.h"
 
 #include <algorithm>
 #include <array>
@@ -34,6 +35,7 @@
 #include "ui/label.h"
 #include "ui/layout.h"
 #include "ui/list_view.h"
+#include "ui/menu.h"
 #include "ui/painter.h"
 #include "ui/scroll_bar.h"
 #include "ui/scroll_view.h"
@@ -2115,15 +2117,18 @@ private:
 class HeaderTitle : public View
 {
 public:
-    explicit HeaderTitle(std::string title, std::function<void()> onAbout)
+    explicit HeaderTitle(std::string title, std::function<void(View*)> onMenu)
     {
         m_label = addChild<Label>(std::move(title));
         m_label->setFontSize(metrics::points(metrics::headerTitlePointSize));
         m_label->setWeight(600);
 
         m_aboutBtn = addChild<HeaderButton>("menu", 32);
-        m_aboutBtn->setToolTip(tr("About App Center"));
-        m_aboutBtn->onClicked = std::move(onAbout);
+        m_aboutBtn->setToolTip(tr("Menu"));
+        m_aboutBtn->onClicked = [this, cb = std::move(onMenu)] {
+            if (cb)
+                cb(m_aboutBtn);
+        };
     }
 
 protected:
@@ -2185,11 +2190,11 @@ protected:
 class AppCenterRoot : public View
 {
 public:
-    explicit AppCenterRoot(std::function<void()> onAbout)
+    explicit AppCenterRoot(std::function<void(View*)> onMenu)
     {
         header = addChild<WindowHeader>(kHeaderHeight);
         header->setButtonsCentered(true);
-        header->setContent<HeaderTitle>(tr("App Center"), std::move(onAbout));
+        header->setContent<HeaderTitle>(tr("App Center"), std::move(onMenu));
 
         tabBar = addChild<TabBar>(std::vector<std::string>{
             tr("Apps"), tr("Updates"), tr("Installed"),
@@ -2237,7 +2242,7 @@ AppCenterWindow::AppCenterWindow()
     m_window->resize({980, 680});
     m_window->setRestoreId("cutefish-appcenter");
 
-    auto rootPtr = std::make_unique<AppCenterRoot>([this] { showAbout(); });
+    auto rootPtr = std::make_unique<AppCenterRoot>([this](View* anchor) { showHeaderMenu(anchor); });
     auto* root = rootPtr.get();
     m_window->setContentView(std::move(rootPtr));
     m_tabBar = root->tabBar;
@@ -2499,6 +2504,66 @@ void AppCenterWindow::showTab(int index)
         if (m_tabs[i])
             m_tabs[i]->setVisible(i == index);
     }
+}
+
+void AppCenterWindow::showHeaderMenu(View* anchor)
+{
+    auto* btn = dynamic_cast<HeaderButton*>(anchor);
+    if (!m_headerMenu) {
+        m_headerMenu = std::make_unique<Menu>();
+        m_headerMenu->addItem(tr("Repositories & Mirrors…"), [this] { showRepositories(); });
+        m_headerMenu->addItem(tr("Sync Package Databases"), [this] { syncDatabases(); });
+        m_headerMenu->addSeparator();
+        m_headerMenu->addItem(tr("About App Center"), [this] { showAbout(); });
+    }
+    if (btn)
+        btn->setChecked(true);
+    m_headerMenu->onClosed = [btn] {
+        if (btn)
+            btn->setChecked(false);
+    };
+    if (anchor)
+        m_headerMenu->popupFor(anchor, 4);
+    else
+        m_headerMenu->popup(m_window.get(), {m_window->contentView()->geometry().width - 40.0, kHeaderHeight});
+}
+
+void AppCenterWindow::showRepositories()
+{
+    if (!m_reposDialog || !m_reposDialog->isOpen()) {
+        m_reposDialog = std::make_unique<ReposDialog>(
+            *m_window,
+            [this](std::string title, std::vector<std::string> args, std::function<void(bool)> done) {
+                Window* hostWin = (m_reposDialog && m_reposDialog->isOpen())
+                    ? m_reposDialog->window()
+                    : m_window.get();
+                m_syncDialog = std::make_unique<InstallDialog>(*hostWin, std::move(title));
+                m_syncDialog->run(backend::helperPath("run-install.sh"), args, nullptr,
+                                  [done = std::move(done)](bool ok) {
+                                      if (done)
+                                          done(ok);
+                                  });
+            });
+        m_reposDialog->onRepositoriesChanged = [this] {
+            refreshCurated();
+            if (auto* upd = dynamic_cast<UpdatesTab*>(m_tabs[1]))
+                upd->check();
+        };
+    }
+    m_reposDialog->show();
+}
+
+void AppCenterWindow::syncDatabases()
+{
+    m_syncDialog = std::make_unique<InstallDialog>(*m_window, tr("Sync Package Databases"));
+    m_syncDialog->run(backend::helperPath("run-install.sh"), {"repo-sync"}, nullptr,
+                      [this](bool ok) {
+                          if (ok) {
+                              refreshCurated();
+                              if (auto* upd = dynamic_cast<UpdatesTab*>(m_tabs[1]))
+                                  upd->check();
+                          }
+                      });
 }
 
 void AppCenterWindow::showAbout()

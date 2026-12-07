@@ -292,8 +292,237 @@ DESK
         ensure_sync_db >/dev/null 2>&1 || true
         exec /usr/bin/env LC_ALL=C /usr/bin/pacman -Ss "$@"
         ;;
+
+    repo-sync)
+        ensure_keyring
+        exec /usr/bin/pacman -Sy --noconfirm
+        ;;
+
+    repo-toggle)
+        name="${1:-}"
+        mode="${2:-}"
+        [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "ERROR: Invalid repository name '$name'" >&2; exit 1; }
+        case "$name" in
+            options|core|extra) echo "ERROR: Cannot disable protected base repository '$name'" >&2; exit 1 ;;
+        esac
+        case "$mode" in
+            enable|disable) ;;
+            *) echo "ERROR: Invalid mode '$mode'" >&2; exit 1 ;;
+        esac
+
+        bak=$(mktemp /tmp/cutefish-pacman-conf-XXXXXX)
+        cp -p /etc/pacman.conf "$bak"
+        cleanup_pconf() { rm -f "$bak"; }
+        trap cleanup_pconf EXIT
+
+        /usr/bin/python3 - "$name" "$mode" <<'PY'
+import re, sys
+
+sec, mode = sys.argv[1:3]
+path = "/etc/pacman.conf"
+lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+out = []
+in_sec = False
+found = False
+hdr_re = re.compile(r"^#?\s*\[" + re.escape(sec) + r"\]\s*$")
+any_hdr_re = re.compile(r"^#?\s*\[([a-zA-Z0-9._-]+)\]\s*$")
+
+for raw in lines:
+    s = raw.strip()
+    if hdr_re.match(s):
+        in_sec = True
+        found = True
+        out.append(f"[{sec}]" if mode == "enable" else f"#[{sec}]")
+        continue
+    if in_sec:
+        if not s:
+            in_sec = False
+            out.append(raw)
+            continue
+        if any_hdr_re.match(s):
+            in_sec = False
+            out.append(raw)
+            continue
+        clean = s.lstrip("#").strip()
+        if any(clean.startswith(k) for k in ("Include", "Server", "SigLevel", "Usage")):
+            out.append(clean if mode == "enable" else f"#{clean}")
+        else:
+            out.append(raw)
+        continue
+    out.append(raw)
+
+if not found:
+    if sec == "multilib" and mode == "enable":
+        out.extend(["", "[multilib]", "Include = /etc/pacman.d/mirrorlist"])
+    else:
+        raise SystemExit(f"Repository section [{sec}] not found in /etc/pacman.conf")
+
+open(path, "w", encoding="utf-8").write("\n".join(out).rstrip() + "\n")
+PY
+        echo "==> Verifying /etc/pacman.conf with pacman -Sy..."
+        if ! (ensure_keyring && /usr/bin/pacman -Sy --noconfirm); then
+            echo "ERROR: pacman -Sy failed; rolling back /etc/pacman.conf..." >&2
+            cp -p "$bak" /etc/pacman.conf
+            /usr/bin/pacman -Sy --noconfirm || true
+            exit 1
+        fi
+        ;;
+
+    repo-add)
+        name="${1:-}"
+        url="${2:-}"
+        siglevel="${3:-Required DatabaseOptional}"
+        [[ "$name" =~ ^[a-z0-9][a-z0-9._-]{0,40}$ ]] || {
+            echo "ERROR: Invalid repository name '$name'" >&2; exit 1; }
+        case "$name" in
+            options|core|extra|multilib|core-testing|extra-testing|multilib-testing)
+                echo "ERROR: Reserved repository name '$name'" >&2; exit 1 ;;
+        esac
+        [[ "$url" =~ ^https?://[a-zA-Z0-9._:/\$%-]+$ ]] || {
+            echo "ERROR: Invalid repository Server URL '$url'" >&2; exit 1; }
+        case "$siglevel" in
+            "Required DatabaseOptional"|"Optional TrustAll"|"Never") ;;
+            *) echo "ERROR: Invalid SigLevel '$siglevel'" >&2; exit 1 ;;
+        esac
+
+        bak=$(mktemp /tmp/cutefish-pacman-conf-XXXXXX)
+        cp -p /etc/pacman.conf "$bak"
+        cleanup_padd() { rm -f "$bak"; }
+        trap cleanup_padd EXIT
+
+        if grep -qE "^\[${name}\]$" /etc/pacman.conf; then
+            echo "ERROR: Repository [$name] already exists." >&2
+            exit 1
+        fi
+
+        {
+            echo ""
+            echo "[${name}]"
+            echo "SigLevel = ${siglevel}"
+            echo "Server = ${url}"
+        } >> /etc/pacman.conf
+
+        echo "==> Verifying [$name] with pacman -Sy..."
+        if ! (ensure_keyring && /usr/bin/pacman -Sy --noconfirm); then
+            echo "ERROR: Failed to sync [$name]; rolling back /etc/pacman.conf..." >&2
+            cp -p "$bak" /etc/pacman.conf
+            /usr/bin/pacman -Sy --noconfirm || true
+            exit 1
+        fi
+        ;;
+
+    repo-remove)
+        name="${1:-}"
+        [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "ERROR: Invalid repository name '$name'" >&2; exit 1; }
+        case "$name" in
+            options|core|extra|multilib|core-testing|extra-testing|multilib-testing)
+                echo "ERROR: Cannot remove built-in repository '$name'" >&2; exit 1 ;;
+        esac
+
+        bak=$(mktemp /tmp/cutefish-pacman-conf-XXXXXX)
+        cp -p /etc/pacman.conf "$bak"
+        cleanup_prem() { rm -f "$bak"; }
+        trap cleanup_prem EXIT
+
+        /usr/bin/python3 - "$name" <<'PY'
+import re, sys
+sec = sys.argv[1]
+path = "/etc/pacman.conf"
+lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+out = []
+skip = False
+found = False
+hdr_re = re.compile(r"^#?\s*\[" + re.escape(sec) + r"\]\s*$")
+any_hdr_re = re.compile(r"^#?\s*\[([a-zA-Z0-9._-]+)\]\s*$")
+for raw in lines:
+    s = raw.strip()
+    if hdr_re.match(s):
+        skip = True
+        found = True
+        continue
+    if skip:
+        if not s or any_hdr_re.match(s):
+            skip = False
+            if s:
+                out.append(raw)
+        continue
+    out.append(raw)
+if not found:
+    raise SystemExit(f"Repository [{sec}] not found")
+open(path, "w", encoding="utf-8").write("\n".join(out).rstrip() + "\n")
+PY
+        rm -f "/var/lib/pacman/sync/${name}.db" "/var/lib/pacman/sync/${name}.db.sig" 2>/dev/null || true
+        if ! /usr/bin/pacman -Sy --noconfirm; then
+            echo "ERROR: pacman -Sy failed after removal; rolling back..." >&2
+            cp -p "$bak" /etc/pacman.conf
+            exit 1
+        fi
+        ;;
+
+    mirror-set)
+        [ "$#" -ge 1 ] || { echo "ERROR: At least one mirror URL is required" >&2; exit 1; }
+        [ "$#" -le 10 ] || { echo "ERROR: Too many mirrors passed (max 10)" >&2; exit 1; }
+        for u in "$@"; do
+            [[ "$u" =~ ^https://[a-zA-Z0-9._:/\$%-]+$ ]] || {
+                echo "ERROR: Invalid Arch mirror URL '$u'" >&2; exit 1; }
+        done
+
+        mlist="/etc/pacman.d/mirrorlist"
+        bak=$(mktemp /tmp/cutefish-mirrorlist-bak-XXXXXX)
+        [ -f "$mlist" ] && cp -p "$mlist" "$bak"
+        cleanup_ml() { rm -f "$bak"; }
+        trap cleanup_ml EXIT
+
+        {
+            echo "# Cutefish App Center benchmarked Arch Linux HTTPS mirrors"
+            for u in "$@"; do
+                echo "Server = $u"
+            done
+        } > "$mlist"
+        /usr/bin/chmod 644 "$mlist"
+
+        echo "==> Verifying new mirrorlist with pacman -Syy..."
+        if ! (ensure_keyring && /usr/bin/pacman -Syy --noconfirm); then
+            echo "ERROR: Mirror verification failed; rolling back /etc/pacman.d/mirrorlist..." >&2
+            [ -f "$bak" ] && cp -p "$bak" "$mlist"
+            /usr/bin/pacman -Sy --noconfirm || true
+            exit 1
+        fi
+        ;;
+
+    flatpak-remote-toggle)
+        name="${1:-}"
+        mode="${2:-}"
+        [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "ERROR: Invalid Flatpak remote '$name'" >&2; exit 1; }
+        command -v flatpak >/dev/null 2>&1 || { echo "ERROR: flatpak is not installed." >&2; exit 1; }
+        if [ "$mode" = "enable" ]; then
+            /usr/bin/flatpak remote-modify --enable "$name"
+        elif [ "$mode" = "disable" ]; then
+            /usr/bin/flatpak remote-modify --disable "$name"
+        else
+            echo "ERROR: Invalid mode '$mode'" >&2; exit 1
+        fi
+        ;;
+
+    flatpak-remote-add)
+        name="${1:-}"
+        url="${2:-}"
+        [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "ERROR: Invalid Flatpak remote '$name'" >&2; exit 1; }
+        [[ "$url" =~ ^https://[a-zA-Z0-9._:/?=\&%-]+$ ]] || {
+            echo "ERROR: Flatpak remote URL must use https://" >&2; exit 1; }
+        command -v flatpak >/dev/null 2>&1 || /usr/bin/pacman -S --needed --noconfirm flatpak
+        exec /usr/bin/flatpak remote-add --if-not-exists --system "$name" "$url"
+        ;;
+
+    flatpak-remote-remove)
+        name="${1:-}"
+        [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "ERROR: Invalid Flatpak remote '$name'" >&2; exit 1; }
+        command -v flatpak >/dev/null 2>&1 || exit 0
+        exec /usr/bin/flatpak remote-delete --force "$name"
+        ;;
+
     *)
-        echo "Usage: pacman-wrapper.sh {sync|install|remove|upgrade|npm-install|npm-remove|docker-setup|waydroid-*|register-*-mime|query|search}" >&2
+        echo "Usage: pacman-wrapper.sh {sync|install|remove|upgrade|repo-*|mirror-set|flatpak-remote-*|npm-*|docker-setup|waydroid-*|register-*-mime|query|search}" >&2
         exit 1
         ;;
 esac
