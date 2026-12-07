@@ -48,14 +48,14 @@ makepkg -si
 
 ### Pre-built Releases
 
-Download `cutefish-appcenter_1.1.0-1_amd64.deb` (Debian 13 Trixie) or `cutefish-appcenter-1.1.0-1-x86_64.pkg.tar.zst` (Arch Linux) from the [Releases](https://github.com/mmlo/cutefish-appcenter/releases) page:
+Download `cutefish-appcenter_1.2.0-1_amd64.deb` (Debian 13 Trixie) or `cutefish-appcenter-1.2.0-1-x86_64.pkg.tar.zst` (Arch Linux) from the [Releases](https://github.com/mmlo/cutefish-appcenter/releases) page:
 
 ```bash
 # Debian (Cutefish OS 1.0 / Trixie)
-sudo apt install ./cutefish-appcenter_1.1.0-1_amd64.deb
+sudo apt install ./cutefish-appcenter_1.2.0-1_amd64.deb
 
 # Arch Linux (Cutefish OS Arch)
-sudo pacman -U cutefish-appcenter-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U cutefish-appcenter-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
 ---

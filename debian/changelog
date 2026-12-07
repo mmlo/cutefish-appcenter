@@ -1,3 +1,12 @@
+cutefish-appcenter (1.2.0-1) unstable; urgency=medium
+
+  * Unify Arch Linux and Debian curated catalogs into a single multi-distro
+    catalog/apps.json schema (v2) with per-distro targets and launch hints.
+  * Add native Open button beside Uninstall/Update across Apps cards, Package
+    tabs, and App Details dialog backed by launch-app.py.
+
+ -- mmlo <https://github.com/mmlo>  Sun, 06 Dec 2026 22:45:00 +0000
+
 cutefish-appcenter (1.1.0-1) unstable; urgency=medium
 
   * Add multi-distro backend supporting Debian (APT, Flatpak/Flathub, AppImage,

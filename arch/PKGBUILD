@@ -1,6 +1,6 @@
 # Maintainer: mmlo <https://github.com/mmlo>
 pkgname=cutefish-appcenter
-pkgver=1.1.0
+pkgver=1.2.0
 pkgrel=1
 pkgdesc='Native Cutefish App Center for Cutefish OS (Arch Linux Edition) — Pacman, AUR, AppImage, Android, Windows, macOS Reef (requires cutefish-toolkit)'
 arch=('x86_64')
@@ -30,6 +30,7 @@ build() {
 
 package() {
     DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+    install -dm750 "$pkgdir/etc/sudoers.d"
     install -Dm440 "$srcdir/$pkgname-$pkgver/scripts/arch/cutefish-appcenter.sudoers" \
         "$pkgdir/etc/sudoers.d/cutefish-appcenter"
 }
