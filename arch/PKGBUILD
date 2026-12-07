@@ -1,0 +1,35 @@
+# Maintainer: mmlo <https://github.com/mmlo>
+pkgname=cutefish-appcenter
+pkgver=1.1.0
+pkgrel=1
+pkgdesc='Native Cutefish App Center for Cutefish OS (Arch Linux Edition) — Pacman, AUR, AppImage, Android, Windows, macOS Reef (requires cutefish-toolkit)'
+arch=('x86_64')
+url='https://github.com/mmlo/cutefish-appcenter'
+license=('BSD-3-Clause')
+depends=('python' 'curl' 'pacman' 'desktop-file-utils')
+makedepends=('cmake' 'gcc' 'nlohmann-json' 'gettext')
+optdepends=(
+    'jq: AppImage state tracking helper'
+    'yay: build and search AUR packages cleanly'
+    'waydroid: run Android apps and .apk packages'
+    'wine: run Windows .exe and .msi applications'
+    'flatpak: manage Flatpak remotes and sandboxed apps'
+)
+backup=('etc/sudoers.d/cutefish-appcenter')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/mmlo/cutefish-appcenter/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cmake -B "$srcdir/build" -S "$srcdir/$pkgname-$pkgver" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DAPPCENTER_BACKEND=arch \
+        -Wno-dev
+    cmake --build "$srcdir/build" -j"$(nproc)"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+    install -Dm440 "$srcdir/$pkgname-$pkgver/scripts/arch/cutefish-appcenter.sudoers" \
+        "$pkgdir/etc/sudoers.d/cutefish-appcenter"
+}

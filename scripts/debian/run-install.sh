@@ -225,6 +225,14 @@ case "$KEY" in
     tools-rnote)              flatpak_install com.github.flxzt.rnote ;;
     tools-rnote-remove)       flatpak_remove com.github.flxzt.rnote ;;
 
+    tools-localsend)
+        ls_url=$(curl -fsSL https://api.github.com/repos/localsend/localsend/releases/latest 2>/dev/null | \
+            grep -oE 'https://[^"]+linux-x86-64\.deb' | head -n1 || true)
+        [ -n "$ls_url" ] || ls_url="https://github.com/localsend/localsend/releases/download/v1.19.0/LocalSend-1.19.0-linux-x86-64.deb"
+        install_deb_url "$ls_url"
+        ;;
+    tools-localsend-remove)   apt_remove localsend ;;
+
     # ─────────────── Compatibility Runtimes ───────────────
     compat-flatpak)
         run_root setup-flatpak

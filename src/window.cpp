@@ -603,6 +603,7 @@ ARCH_KEY_MAP = {
     "tools-gimp": ("native", "gimp"),
     "tools-obs": ("native", "obs-studio"),
     "tools-steam": ("native", "steam"),
+    "tools-localsend": ("native", "localsend-bin"),
     "ai-chatgpt": ("native", "chatgpt-desktop"),
     "ai-claude-desktop": ("native", "claude-desktop"),
     "ai-claude-cli": ("npm", "@anthropic-ai/claude-code"),

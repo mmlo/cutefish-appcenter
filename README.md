@@ -39,6 +39,25 @@ sudo cmake --install build
 dpkg-buildpackage -us -uc -b
 ```
 
+### Arch Linux Package (`.pkg.tar.zst`)
+
+```bash
+cp arch/PKGBUILD /tmp/cutefish-pkg/ && cd /tmp/cutefish-pkg
+makepkg -si
+```
+
+### Pre-built Releases
+
+Download `cutefish-appcenter_1.1.0-1_amd64.deb` (Debian 13 Trixie) or `cutefish-appcenter-1.1.0-1-x86_64.pkg.tar.zst` (Arch Linux) from the [Releases](https://github.com/mmlo/cutefish-appcenter/releases) page:
+
+```bash
+# Debian (Cutefish OS 1.0 / Trixie)
+sudo apt install ./cutefish-appcenter_1.1.0-1_amd64.deb
+
+# Arch Linux (Cutefish OS Arch)
+sudo pacman -U cutefish-appcenter-1.1.0-1-x86_64.pkg.tar.zst
+```
+
 ---
 
 <sub>Maintained by [`@mmlo`](https://github.com/mmlo) for [Cutefish OS (Arch Linux)](https://github.com/mmlo/cutefish-arch) and Cutefish OS (Debian).</sub>

@@ -445,6 +445,21 @@
             "en": "Smooth infinite canvas vector sketching app built for touchscreens and stylus pens.",
             "pt": "Caderno de desenho vetorial com tela infinita feito para telas touch e caneta stylus."
           }
+        },
+        {
+          "key": "tools-localsend",
+          "name": "LocalSend",
+          "summary": {
+            "en": "Share files over local Wi-Fi (AirDrop alternative)",
+            "pt": "Compartilhe arquivos via Wi-Fi local (estilo AirDrop)"
+          },
+          "description": {
+            "en": "Fast, open-source peer-to-peer file sharing between Linux, macOS, Windows, Android, and iOS devices on your local network.",
+            "pt": "Compartilhamento rápido e open-source de arquivos na rede local entre Linux, macOS, Windows, Android e iOS."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/localsend.png",
+          "source": "deb",
+          "package": "localsend"
         }
       ]
     },
@@ -471,19 +486,19 @@
           "package": "obsidian"
         },
         {
-          "key": "appimage-localsend",
-          "name": "LocalSend",
+          "key": "appimage-krita",
+          "name": "Krita",
           "summary": {
-            "en": "Share files over local Wi-Fi (AirDrop alternative)",
-            "pt": "Compartilhe arquivos via Wi-Fi local (estilo AirDrop)"
+            "en": "Professional digital painting & illustration studio",
+            "pt": "Estúdio profissional de pintura digital e ilustração"
           },
           "description": {
-            "en": "Fast, offline peer-to-peer file sharing between Linux, macOS, Windows, Android, and iOS devices.",
-            "pt": "Compartilhamento rápido de arquivos na rede local entre Linux, macOS, Windows, Android e iOS."
+            "en": "Full-featured open-source digital painting application for concept art, textures, matte painting, and comics.",
+            "pt": "Aplicativo open-source completo de pintura digital para arte conceitual, texturas, ilustração e quadrinhos."
           },
-          "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/localsend.png",
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/krita.png",
           "source": "appimage",
-          "package": "localsend"
+          "package": "krita"
         },
         {
           "key": "appimage-freecad",

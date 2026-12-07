@@ -99,7 +99,7 @@ const char* defaultRemoteCatalogUrl()
 {
     return isDebian()
         ? "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/apps-debian.json"
-        : "https://raw.githubusercontent.com/mmlo/cutefish-arch/main/catalog/apps.json";
+        : "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/apps.json";
 }
 
 bool isProtectedPackage(const std::string& id)

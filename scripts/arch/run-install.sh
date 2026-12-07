@@ -279,6 +279,9 @@ case "$KEY" in
     tools-steam)              pacman_install steam ;;
     tools-steam-remove)       pacman_remove steam ;;
 
+    tools-localsend)          aur_install localsend-bin ;;
+    tools-localsend-remove)   pacman_remove localsend-bin ;;
+
     # ─────────────── Compatibility (Android & Windows) ───────────────
 
     compat-waydroid)
