@@ -2,6 +2,10 @@
 
 Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for **Cutefish OS** (**Arch Linux Edition** and **Debian 13 Trixie Edition**).
 
+<p align="center">
+  <img src="docs/screenshots/appcenter-apps.png" alt="Cutefish App Center — Unified Apps Catalog & One-Click Open" width="820">
+</p>
+
 ## Unified 7-Tab Experience
 
 | Distro | Tabs | Native Repo | Community Repo | Portable Apps | macOS |
@@ -21,6 +25,65 @@ Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for 
 - **Hardened Privilege Boundaries:**
   - Arch Linux: `/usr/local/lib/cutefish-extras/pacman-wrapper.sh`
   - Debian: `/usr/libexec/cutefish-appcenter/apt-wrapper.sh` backed by Polkit (`org.cutefish.appcenter.policy`).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Curated Apps & One-Click Open</strong><br>
+      <sub>Unified catalog across Arch & Debian with <b>Open</b> beside <b>Uninstall</b></sub><br><br>
+      <img src="docs/screenshots/appcenter-apps.png" alt="Apps Catalog">
+    </td>
+    <td align="center" width="50%">
+      <strong>Unified System Updates</strong><br>
+      <sub>Native, AUR/Flatpak, npm, AppImage, Android, Windows & macOS updates</sub><br><br>
+      <img src="docs/screenshots/appcenter-updates.png" alt="Updates Tab">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Installed Manager</strong><br>
+      <sub>Dynamic runtime filters with instant <b>Open</b> & <b>Uninstall</b></sub><br><br>
+      <img src="docs/screenshots/appcenter-installed.png" alt="Installed Tab">
+    </td>
+    <td align="center" width="50%">
+      <strong>Official Repositories (Pacman / APT)</strong><br>
+      <sub>Featured AppStream desktop apps & full repository search</sub><br><br>
+      <img src="docs/screenshots/appcenter-pacman.png" alt="Official Packages Tab">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Community Software (AUR / Flathub)</strong><br>
+      <sub>90,000+ AUR packages or sandboxed Flathub apps with live votes</sub><br><br>
+      <img src="docs/screenshots/appcenter-aur.png" alt="Community Packages Tab">
+    </td>
+    <td align="center" width="50%">
+      <strong>Portable Apps (AppImageHub)</strong><br>
+      <sub>1,200+ AppImages with desktop integration & automatic FUSE3 fallback</sub><br><br>
+      <img src="docs/screenshots/appcenter-appimage.png" alt="AppImage Tab">
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>macOS Apps via Cutefish Reef</strong><br>
+      <sub>Verified Reef & 3,900+ Homebrew Cask apps natively on Linux</sub><br><br>
+      <img src="docs/screenshots/appcenter-macos.png" alt="macOS Reef Tab">
+    </td>
+    <td align="center" width="50%">
+      <strong>Repositories Manager (<code>≡</code> Menu)</strong><br>
+      <sub>Official components, third-party sources & Flatpak remotes with auto-rollback</sub><br><br>
+      <img src="docs/screenshots/appcenter-repos.png" alt="Repositories Manager">
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <strong>Built-in Fastest Mirror Benchmark</strong><br>
+  <sub>Live latency & throughput test ranking regional mirrors for Arch Linux & Debian</sub><br><br>
+  <img src="docs/screenshots/appcenter-mirrors.png" alt="Fastest Mirror Benchmark" width="760">
+</p>
 
 ## Build
 

@@ -282,6 +282,23 @@ void ReposDialog::showSection(int index)
         m_mirrorScroll->setVisible(index == 1);
 }
 
+void ReposDialog::openSection(int index, bool autoBenchmark)
+{
+    if (m_modeBar)
+        m_modeBar->setCurrentIndex(index, false);
+    showSection(index);
+    if (autoBenchmark && index == 1) {
+        if (!m_loadingList && !m_official.empty()) {
+            m_pendingAutoBenchmark = false;
+            startBenchmark();
+        } else {
+            m_pendingAutoBenchmark = true;
+        }
+    } else {
+        m_pendingAutoBenchmark = false;
+    }
+}
+
 void ReposDialog::reload()
 {
     if (m_loadingList)
@@ -356,6 +373,10 @@ void ReposDialog::reload()
         }
         rebuildReposPage();
         rebuildMirrorPage();
+        if (m_pendingAutoBenchmark) {
+            m_pendingAutoBenchmark = false;
+            startBenchmark();
+        }
     };
 
     if (!m_listProc->start(backend::helperPath("run-install.sh"), {"repo-list"})) {

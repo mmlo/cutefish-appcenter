@@ -2537,6 +2537,14 @@ void AppCenterWindow::activate(const std::string& activationToken)
 void AppCenterWindow::switchToTab(const std::string& name, const std::string& activationToken)
 {
     activate(activationToken);
+    if (name == "repos" || name == "repositories") {
+        showRepositories(0, false);
+        return;
+    }
+    if (name == "mirrors") {
+        showRepositories(1, true);
+        return;
+    }
     int idx = 0;
     if (name == "updates") idx = 1;
     else if (name == "installed") idx = 2;
@@ -2752,7 +2760,7 @@ void AppCenterWindow::showHeaderMenu(View* anchor)
         m_headerMenu->popup(m_window.get(), {m_window->contentView()->geometry().width - 40.0, kHeaderHeight});
 }
 
-void AppCenterWindow::showRepositories()
+void AppCenterWindow::showRepositories(int initialSection, bool autoBenchmark)
 {
     if (!m_reposDialog || !m_reposDialog->isOpen()) {
         m_reposDialog = std::make_unique<ReposDialog>(
@@ -2774,6 +2782,7 @@ void AppCenterWindow::showRepositories()
                 upd->check();
         };
     }
+    m_reposDialog->openSection(initialSection, autoBenchmark);
     m_reposDialog->show();
 }
 

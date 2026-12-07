@@ -24,6 +24,8 @@ static void printHelp(const char* program)
            "Options:\n"
            "  -h, --help                       Display this help\n"
            "  --tab <name>                     Open tab (apps|updates|installed|pacman|apt|aur|flatpak|appimage|macos)\n"
+           "  --repos                          Open Repositories & Mirrors manager\n"
+           "  --mirrors                        Open Fastest Mirror benchmark\n"
            "  --install-apk <file.apk>         Install an Android APK via Waydroid\n"
            "  --install-appimage <file>        Install and integrate a portable AppImage\n",
            program, appcenter::backend::isDebian() ? "Debian" : "Arch Linux");
@@ -55,6 +57,10 @@ int main(int argc, char** argv)
         if (arg == "-h" || arg == "--help") {
             printHelp(argv[0]);
             return 0;
+        } else if (arg == "--repos") {
+            tab = "repos";
+        } else if (arg == "--mirrors") {
+            tab = "mirrors";
         } else if (value("--tab", tab)
                    || value("--install-apk", apkPath)
                    || value("--install-appimage", appImagePath)) {

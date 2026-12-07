@@ -1181,6 +1181,12 @@ def appimage_slug(name):
     return re.sub(r"[^a-z0-9._-]+", "-", str(name).lower()).strip("-")
 
 
+def strip_html(text):
+    clean = html.unescape(str(text or ""))
+    clean = re.sub(r"<[^>]+>", " ", clean)
+    return re.sub(r"\s+", " ", clean).strip()
+
+
 def cmd_search_appimage(query, lang):
     q = query.strip().lower()
     installed = get_installed_appimages()
@@ -1198,7 +1204,7 @@ def cmd_search_appimage(query, lang):
         batch_download_icons(icon_jobs)
         for aid, name, summary, _ in APPIMAGE_FEATURED:
             it = by_slug.get(aid) or {}
-            desc = (it.get("d") or summary).replace("\n", " ").strip()
+            desc = strip_html(it.get("d") or summary)
             emit_rich("appimage", aid, name, "AppImage", aid in installed, find_local_icon(aid), desc)
         return
 
@@ -1236,7 +1242,7 @@ def cmd_search_appimage(query, lang):
     top = matches[:80]
     batch_download_icons([(m[1], m[4]) for m in top[:24] if m[4]])
     for _, aid, name, desc, _ in top:
-        emit_rich("appimage", aid, name, "AppImage", aid in installed, find_local_icon(aid), desc)
+        emit_rich("appimage", aid, name, "AppImage", aid in installed, find_local_icon(aid), strip_html(desc))
 
 
 def cmd_details(source, pkg_id, lang):

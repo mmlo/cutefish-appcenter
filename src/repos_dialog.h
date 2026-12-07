@@ -39,6 +39,7 @@ public:
     ~ReposDialog() override;
 
     void reload();
+    void openSection(int index, bool autoBenchmark = false);
 
     std::function<void()> onRepositoriesChanged;
 
@@ -123,6 +124,7 @@ private:
     std::vector<MirrorEntry> m_mirrors;
     bool m_loadingList = false;
     bool m_benchmarking = false;
+    bool m_pendingAutoBenchmark = false;
 
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 };

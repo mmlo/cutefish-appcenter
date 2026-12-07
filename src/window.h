@@ -59,7 +59,7 @@ private:
     void buildCurated();
     void showTab(int index);
     void showHeaderMenu(cutefish::ui::View* anchor);
-    void showRepositories();
+    void showRepositories(int initialSection = 0, bool autoBenchmark = false);
     void syncDatabases();
     void showAbout();
     void refreshCurated();
