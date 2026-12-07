@@ -11,7 +11,7 @@ Standalone native App Center built with `CutefishToolkit` (C++20 / Wayland) for 
 
 ## Features
 
-- **Curated Catalog (Cache-First Remote Sync):** Instant offline load with per-distro background sync (`catalog/apps.json` on Arch, `catalog/apps-debian.json` on Debian).
+- **Unified Multi-Distro Catalog (Cache-First Remote Sync):** Instant offline load and background sync from a single [catalog/apps.json](catalog/apps.json) schema (`targets.arch` / `targets.debian`), with one-click **Open** button beside **Uninstall** for installed apps.
 - **Cross-Platform Ecosystem:** Native packages (`pacman`/`AUR` or `APT`/`Flatpak`), portable `.AppImage` integration (`~/Applications/`, `.desktop`/icon extraction, automatic `APPIMAGE_EXTRACT_AND_RUN=1` fallback when `libfuse.so.2` is absent on FUSE3 systems), Android apps via Waydroid (`--install-apk`), Windows apps via Wine, and macOS `.app` bundles via Cutefish Reef.
 - **Updates & Installed Tabs:** Unified update checker and conditional filter pills (`Flatpak`, `AppImage`, `Android`, `Windows`, `macOS`, `Packages`).
 - **Repositories & Fastest Mirror Manager (`≡` menu):**

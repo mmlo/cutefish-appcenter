@@ -78,7 +78,6 @@ install(FILES icons/cutefish-appcenter.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/
 
 install(FILES
     catalog/apps.json
-    catalog/apps-debian.json
     DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-appcenter/catalog
 )
 install(DIRECTORY catalog/icons DESTINATION ${CMAKE_INSTALL_DATADIR}/cutefish-appcenter)
@@ -91,6 +90,7 @@ install(PROGRAMS
     scripts/common/appimage-open.sh
     scripts/common/appmeta-helper.py
     scripts/common/repo-helper.py
+    scripts/common/launch-app.py
     scripts/common/apk-open.sh
     scripts/common/exe-open.sh
     DESTINATION ${_APPCENTER_INSTALL_EXTRAS_DIR}

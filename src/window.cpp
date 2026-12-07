@@ -161,7 +161,8 @@ struct Localized {
 };
 
 struct App {
-    std::string key, name, icon, source, package, meta;
+    std::string key, name, icon, source, package, meta, launchHint;
+    bool launchable = true;
     Localized summary, description;
 };
 
@@ -184,16 +185,45 @@ static Localized readLocalized(const json& obj, const char* field)
     return loc;
 }
 
+static bool matchesDistroFilter(const json& obj, const std::string& distro)
+{
+    auto it = obj.find("distros");
+    if (it == obj.end() || !it->is_array())
+        return true;
+    for (const auto& item : *it) {
+        if (item.is_string() && item.get<std::string>() == distro)
+            return true;
+    }
+    return false;
+}
+
+static void applyLaunchSpec(const json& obj, App& app)
+{
+    auto it = obj.find("launch");
+    if (it == obj.end())
+        return;
+    if (it->is_boolean()) {
+        app.launchable = it->get<bool>();
+        if (!app.launchable)
+            app.launchHint.clear();
+    } else if (it->is_string()) {
+        app.launchHint = it->get<std::string>();
+        app.launchable = true;
+    }
+}
+
 static std::vector<Category> parseCategories(const std::string& text)
 {
     std::vector<Category> result;
     if (text.empty()) return result;
+    const std::string distroKey = backend::isDebian() ? "debian" : "arch";
     try {
         const json root = json::parse(text);
         if (!root.contains("categories") || !root["categories"].is_array())
             return result;
         for (const auto& c : root["categories"]) {
-            if (!c.is_object()) continue;
+            if (!c.is_object() || !matchesDistroFilter(c, distroKey))
+                continue;
             Category cat;
             cat.id = c.value("id", std::string());
             cat.name = readLocalized(c, "name");
@@ -201,21 +231,38 @@ static std::vector<Category> parseCategories(const std::string& text)
             cat.requiresMessage = readLocalized(c, "requiresMessage");
             if (c.contains("apps") && c["apps"].is_array()) {
                 for (const auto& a : c["apps"]) {
-                    if (!a.is_object()) continue;
+                    if (!a.is_object() || !matchesDistroFilter(a, distroKey))
+                        continue;
                     App app;
                     app.key = a.value("key", std::string());
                     app.name = a.value("name", std::string());
                     app.icon = a.value("icon", std::string());
-                    app.source = a.value("source", std::string());
-                    app.package = a.value("package", std::string());
                     app.meta = a.value("meta", std::string());
                     app.summary = readLocalized(a, "summary");
                     app.description = readLocalized(a, "description");
+                    applyLaunchSpec(a, app);
+
+                    if (a.contains("targets") && a["targets"].is_object()) {
+                        const auto& targets = a["targets"];
+                        if (!targets.contains(distroKey) || !targets[distroKey].is_object())
+                            continue;
+                        const auto& tgt = targets[distroKey];
+                        app.source = tgt.value("source", std::string());
+                        app.package = tgt.value("package", std::string());
+                        if (tgt.contains("meta") && tgt["meta"].is_string())
+                            app.meta = tgt.value("meta", std::string());
+                        applyLaunchSpec(tgt, app);
+                    } else {
+                        app.source = a.value("source", std::string());
+                        app.package = a.value("package", std::string());
+                    }
+
                     if (!app.key.empty())
                         cat.apps.push_back(std::move(app));
                 }
             }
-            result.push_back(std::move(cat));
+            if (!cat.apps.empty())
+                result.push_back(std::move(cat));
         }
     } catch (...) {
         // Malformed JSON ignored gracefully
@@ -283,6 +330,114 @@ static std::string effectiveIconPath(const std::string& path)
     if (std::filesystem::exists(kFallback, ec))
         return kFallback;
     return {};
+}
+
+static std::string lowercaseAscii(std::string s)
+{
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+static const std::unordered_set<std::string>& desktopStemCache(bool rebuild = false)
+{
+    static std::unordered_set<std::string> cache;
+    static bool initialized = false;
+    if (initialized && !rebuild)
+        return cache;
+
+    cache.clear();
+    initialized = true;
+    std::vector<std::string> dirs = {
+        "/usr/share/applications",
+        "/usr/local/share/applications",
+        "/var/lib/flatpak/exports/share/applications",
+    };
+    if (const char* home = std::getenv("HOME"); home && *home) {
+        dirs.push_back(std::string(home) + "/.local/share/applications");
+        dirs.push_back(std::string(home) + "/.local/share/flatpak/exports/share/applications");
+    }
+    std::error_code ec;
+    for (const auto& dir : dirs) {
+        if (!std::filesystem::is_directory(dir, ec))
+            continue;
+        for (const auto& ent : std::filesystem::directory_iterator(dir, ec)) {
+            if (ent.path().extension() != ".desktop")
+                continue;
+            std::ifstream in(ent.path());
+            if (!in) continue;
+            bool noDisplay = false;
+            std::string execBin;
+            std::string line;
+            while (std::getline(in, line)) {
+                if (line.rfind("NoDisplay=", 0) == 0 && line.find("true") != std::string::npos)
+                    noDisplay = true;
+                else if (line.rfind("Exec=", 0) == 0 && execBin.empty()) {
+                    std::istringstream iss(line.substr(5));
+                    std::string tok;
+                    if (iss >> tok) {
+                        const size_t sl = tok.find_last_of('/');
+                        execBin = lowercaseAscii(sl != std::string::npos ? tok.substr(sl + 1) : tok);
+                    }
+                }
+            }
+            if (noDisplay) continue;
+            const std::string stem = lowercaseAscii(ent.path().stem().string());
+            if (stem.find("url-handler") != std::string::npos) continue;
+            cache.insert(stem);
+            if (!execBin.empty())
+                cache.insert(execBin);
+            const size_t dot = stem.find_last_of('.');
+            if (dot != std::string::npos && dot + 1 < stem.size())
+                cache.insert(stem.substr(dot + 1));
+        }
+    }
+    return cache;
+}
+
+static bool canLaunchPackage(const Package& pkg)
+{
+    if (!pkg.installed)
+        return false;
+    if (isExternalRuntimeRepo(pkg.repository))
+        return true;
+
+    const std::string id = lowercaseAscii(pkg.id.empty() ? pkg.name : pkg.id);
+    if (id.rfind("lib", 0) == 0 || backend::isProtectedPackage(id))
+        return false;
+
+    static const std::unordered_map<std::string, std::string> kAliases = {
+        {"visual-studio-code-bin", "code"},
+        {"google-chrome", "google-chrome"},
+        {"google-chrome-stable", "google-chrome"},
+        {"brave-bin", "brave-browser"},
+        {"microsoft-edge-stable-bin", "microsoft-edge"},
+        {"vivaldi-stable", "vivaldi-stable"},
+        {"obs-studio", "com.obsproject.studio"},
+        {"telegram-desktop", "org.telegram.desktop"},
+        {"libreoffice-fresh", "libreoffice-startcenter"},
+        {"libreoffice", "libreoffice-startcenter"},
+        {"localsend-bin", "localsend_app"},
+        {"localsend", "localsend_app"},
+        {"firefox-esr", "firefox-esr"},
+    };
+    const auto& stems = desktopStemCache();
+    if (stems.count(id))
+        return true;
+    if (auto it = kAliases.find(id); it != kAliases.end() && stems.count(it->second))
+        return true;
+
+    std::string stripped = id;
+    for (const char* suf : {"-bin", "-git", "-stable", "-desktop", "-fresh", "-esr"}) {
+        const std::string s(suf);
+        if (stripped.size() > s.size()
+            && stripped.compare(stripped.size() - s.size(), s.size(), s) == 0) {
+            stripped.erase(stripped.size() - s.size());
+            if (stems.count(stripped))
+                return true;
+        }
+    }
+    return false;
 }
 
 // ─── One query at a time per tab; runs off the UI thread ───
@@ -926,12 +1081,14 @@ public:
                      bool installed,
                      bool actionEnabled,
                      std::string actionLabel,
-                     std::function<void()> onAction)
+                     std::function<void()> onAction,
+                     std::function<void()> onOpen = {})
         : FormDialog(parent, displayName, 680)
         , m_source(std::move(source))
         , m_pkgId(std::move(pkgId))
         , m_fallbackDesc(std::move(fallbackDescription))
         , m_onAction(std::move(onAction))
+        , m_onOpen(std::move(onOpen))
     {
         setFixedHeight(580);
 
@@ -970,6 +1127,15 @@ public:
         m_meta = infoCol->addChild<Label>(m_pkgId);
         m_meta->setElide(Label::Elide::Right);
         m_meta->setLayoutHints({.fillWidth = true});
+
+        if (installed && m_onOpen) {
+            m_openBtn = headerRow->addChild<DialogButton>(tr("Open"));
+            m_openBtn->setLayoutHints({.preferredWidth = 88, .maximumWidth = 88,
+                                       .verticalAlignment = Alignment::Center});
+            m_openBtn->onClicked = [this] {
+                if (m_onOpen) m_onOpen();
+            };
+        }
 
         const std::string resolvedLabel =
             actionLabel.empty() ? (installed ? tr("Uninstall") : tr("Install")) : actionLabel;
@@ -1156,11 +1322,13 @@ private:
     std::string m_fallbackDesc;
     std::string m_homepage;
     std::function<void()> m_onAction;
+    std::function<void()> m_onOpen;
     ImageView* m_icon = nullptr;
     Label* m_title = nullptr;
     Label* m_subtitle = nullptr;
     Label* m_meta = nullptr;
     Label* m_loadingLabel = nullptr;
+    DialogButton* m_openBtn = nullptr;
     DialogButton* m_actionBtn = nullptr;
     ColumnLayout* m_shotBox = nullptr;
     ImageView* m_shotView = nullptr;
@@ -1218,6 +1386,11 @@ public:
         m_summary->setElide(Label::Elide::Right);
         m_summary->setLayoutHints({.fillWidth = true});
 
+        m_openBtn = addContent<DialogButton>(tr("Open"));
+        m_openBtn->setLayoutHints({.preferredWidth = 84, .maximumWidth = 84,
+                                   .verticalAlignment = Alignment::Center});
+        m_openBtn->onClicked = [this] { launchApp(); };
+
         m_button = addContent<DialogButton>();
         m_button->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
                                   .verticalAlignment = Alignment::Center});
@@ -1227,6 +1400,16 @@ public:
     }
 
 private:
+    void launchApp()
+    {
+        if (!m_openRunner)
+            m_openRunner = std::make_unique<CommandRunner>();
+        const std::string src = m_app.source.empty() ? "curated" : m_app.source;
+        const std::string pkg = m_app.package.empty() ? m_app.key : m_app.package;
+        m_openRunner->run(backend::helperPath("run-install.sh"),
+                          {"launch", src, pkg, m_app.launchHint});
+    }
+
     void openDetails()
     {
         if (m_dialogOpen) return;
@@ -1236,10 +1419,13 @@ private:
                                   : (m_installed && !m_updateInfo.empty()) ? std::string(tr("Update"))
                                   : (m_installed ? std::string(tr("Uninstall")) : std::string(tr("Install")));
         m_detailsDialog.reset();
+        std::function<void()> openCb;
+        if (m_installed && !m_locked && m_app.launchable)
+            openCb = [this] { launchApp(); };
         m_detailsDialog = std::make_unique<AppDetailsDialog>(
             m_window, src, pkg, m_app.name, "",
             m_app.summary.get(), m_app.description.get(), iconPath(m_app.icon),
-            m_installed, !m_locked, btnText, [this] { run(); });
+            m_installed, !m_locked, btnText, [this] { run(); }, std::move(openCb));
         m_detailsDialog->show();
     }
     static std::string iconBasename(const std::string& url)
@@ -1267,6 +1453,7 @@ private:
     {
         if (m_locked) {
             m_summary->setText(m_app.summary.get());
+            m_openBtn->setVisible(false);
             m_button->setText(tr("Locked"));
             m_button->setPrimary(false);
             m_button->setDestructive(false);
@@ -1275,6 +1462,7 @@ private:
         }
         if (!m_dialogOpen)
             m_button->setEnabled(true);
+        m_openBtn->setVisible(m_installed && m_app.launchable);
         if (m_installed && !m_updateInfo.empty()) {
             m_summary->setText(std::string("⬆ ") + tr("Update available") + ": " + m_updateInfo);
             m_button->setText(tr("Update"));
@@ -1377,6 +1565,7 @@ private:
                           if (ok) {
                               m_installed = !wasInstalled;
                               if (!m_installed) m_updateInfo.clear();
+                              desktopStemCache(true);
                           }
                           refresh();
                           if (m_onStateChanged) m_onStateChanged();
@@ -1390,7 +1579,9 @@ private:
     bool m_dialogOpen = false;
     std::string m_updateInfo;
     Label* m_summary = nullptr;
+    DialogButton* m_openBtn = nullptr;
     DialogButton* m_button = nullptr;
+    std::unique_ptr<CommandRunner> m_openRunner;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
     std::unique_ptr<base::Timer> m_confirmTimer;
@@ -1436,6 +1627,11 @@ public:
         m_description = texts->addChild<Label>();
         m_description->setElide(Label::Elide::Right);
         m_description->setLayoutHints({.fillWidth = true});
+        m_openBtn = addContent<DialogButton>(tr("Open"));
+        m_openBtn->setLayoutHints({.preferredWidth = 84, .maximumWidth = 84,
+                                   .verticalAlignment = Alignment::Center});
+        m_openBtn->onClicked = [this] { launchPkg(); };
+
         m_button = addContent<DialogButton>();
         m_button->setLayoutHints({.preferredWidth = 116, .maximumWidth = 116,
                                   .verticalAlignment = Alignment::Center});
@@ -1481,16 +1677,27 @@ private:
     void refresh()
     {
         if (isSystemProtected()) {
+            m_openBtn->setVisible(false);
             m_button->setText(tr("System"));
             m_button->setPrimary(false);
             m_button->setDestructive(false);
             m_button->setEnabled(false);
         } else {
+            m_openBtn->setVisible(canLaunchPackage(m_package));
             m_button->setText(m_package.installed ? tr("Uninstall") : tr("Install"));
             m_button->setPrimary(!m_package.installed);
             m_button->setDestructive(m_package.installed);
             m_button->setEnabled(true);
         }
+    }
+
+    void launchPkg()
+    {
+        if (!m_openRunner)
+            m_openRunner = std::make_unique<CommandRunner>();
+        const std::string src = resolveActionSource(m_package, m_community);
+        m_openRunner->run(backend::helperPath("run-install.sh"),
+                          {"launch", src, canonicalId(), ""});
     }
 
     void run()
@@ -1538,8 +1745,10 @@ private:
             wasInstalled ? "remove-pkg" : "install-pkg", src, targetId};
         m_dialog->run(backend::helperPath("run-install.sh"), args, m_button,
                       [this, wasInstalled](bool ok) {
-                          if (ok)
+                          if (ok) {
                               m_package.installed = !wasInstalled;
+                              desktopStemCache(true);
+                          }
                           refresh();
                           if (onChanged) onChanged(m_package.installed);
                       });
@@ -1552,8 +1761,10 @@ private:
     Label* m_name = nullptr;
     Label* m_detail = nullptr;
     Label* m_description = nullptr;
+    DialogButton* m_openBtn = nullptr;
     DialogButton* m_button = nullptr;
     bool m_dialogOpen = false;
+    std::unique_ptr<CommandRunner> m_openRunner;
     std::unique_ptr<InstallDialog> m_dialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;
     std::unique_ptr<base::Timer> m_confirmTimer;
@@ -1874,11 +2085,21 @@ private:
                                          : (pkg.installed ? std::string(tr("Uninstall"))
                                                           : std::string(tr("Install")));
         m_detailsDialog.reset();
+        std::function<void()> openCb;
+        if (!prot && canLaunchPackage(pkg)) {
+            openCb = [this, src, id] {
+                if (!m_openRunner)
+                    m_openRunner = std::make_unique<CommandRunner>();
+                m_openRunner->run(backend::helperPath("run-install.sh"),
+                                  {"launch", src, id, ""});
+            };
+        }
         m_detailsDialog = std::make_unique<AppDetailsDialog>(
             m_window, src, id, pkg.name, pkg.version,
             pkg.description, pkg.description, pkg.iconPath,
             pkg.installed, !prot, btnText,
-            [this, pkg, id] { runActionForPackage(pkg, id); });
+            [this, pkg, id] { runActionForPackage(pkg, id); },
+            std::move(openCb));
         m_detailsDialog->show();
     }
 
@@ -1916,6 +2137,7 @@ private:
         m_installDialog->run(backend::helperPath("run-install.sh"), args, nullptr,
                              [this, targetId, wasInstalled](bool ok) {
                                  if (!ok) return;
+                                 desktopStemCache(true);
                                  if (m_mode == PackageTabMode::Installed) {
                                      m_cacheLoaded = false;
                                      query();
@@ -1945,6 +2167,7 @@ private:
     ListView* m_list = nullptr;
     Label* m_status = nullptr;
     std::unique_ptr<CommandRunner> m_runner;
+    std::unique_ptr<CommandRunner> m_openRunner;
     std::unique_ptr<base::Timer> m_debounce;
     std::unique_ptr<AppDetailsDialog> m_detailsDialog;
     std::unique_ptr<ConfirmDialog> m_confirmDialog;

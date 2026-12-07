@@ -85,21 +85,17 @@ const char* communityRepoKey()
 
 const char* systemCatalogPath()
 {
-    return isDebian()
-        ? "/usr/share/cutefish-appcenter/catalog/apps-debian.json"
-        : "/usr/share/cutefish-appcenter/catalog/apps.json";
+    return "/usr/share/cutefish-appcenter/catalog/apps.json";
 }
 
 const char* catalogCacheFilename()
 {
-    return isDebian() ? "apps-debian.json" : "apps.json";
+    return "apps.json";
 }
 
 const char* defaultRemoteCatalogUrl()
 {
-    return isDebian()
-        ? "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/apps-debian.json"
-        : "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/apps.json";
+    return "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/apps.json";
 }
 
 bool isProtectedPackage(const std::string& id)

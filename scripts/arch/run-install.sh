@@ -364,6 +364,11 @@ case "$KEY" in
         exit 0
         ;;
 
+    launch)
+        "$EXTRAS/launch-app.py" "$ARG2" "$ARG3" "$ARG4"
+        exit $?
+        ;;
+
     repo-list)
         "$EXTRAS/repo-helper.py" list
         exit 0

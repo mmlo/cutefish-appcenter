@@ -449,3 +449,6 @@ msgstr "Remover"
 
 msgid "Status"
 msgstr "Status"
+
+msgid "Open"
+msgstr "Abrir"

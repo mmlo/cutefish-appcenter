@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 2,
   "categories": [
     {
       "id": "browser",
@@ -20,8 +20,17 @@
             "pt": "Pacote oficial dos repositórios do Arch Linux."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/chromium.png",
-          "source": "pacman",
-          "package": "chromium"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "chromium"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "chromium"
+            }
+          },
+          "launch": "desktop:chromium.desktop"
         },
         {
           "key": "browser-firefox",
@@ -35,8 +44,16 @@
             "pt": "Versão oficial publicada pela Mozilla."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/firefox.png",
-          "source": "pacman",
-          "package": "firefox"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "firefox"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "firefox-esr"
+            }
+          }
         },
         {
           "key": "browser-chrome",
@@ -50,8 +67,16 @@
             "pt": "Pacote oficial do Google Chrome para Linux."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/google-chrome.png",
-          "source": "aur",
-          "package": "google-chrome"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "google-chrome"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "google-chrome-stable"
+            }
+          }
         },
         {
           "key": "browser-brave",
@@ -65,8 +90,16 @@
             "pt": "Release oficial da Brave Software."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/brave.png",
-          "source": "aur",
-          "package": "brave-bin"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "brave-bin"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.brave.Browser"
+            }
+          }
         },
         {
           "key": "browser-opera",
@@ -80,8 +113,16 @@
             "pt": "Pacote oficial da Opera Software."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/opera.png",
-          "source": "aur",
-          "package": "opera"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "opera"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.opera.Opera"
+            }
+          }
         },
         {
           "key": "browser-edge",
@@ -95,8 +136,16 @@
             "pt": "Release oficial da Microsoft."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/microsoft-edge.png",
-          "source": "aur",
-          "package": "microsoft-edge-stable-bin"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "microsoft-edge-stable-bin"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "microsoft-edge-stable"
+            }
+          }
         },
         {
           "key": "browser-vivaldi",
@@ -110,8 +159,16 @@
             "pt": "Navegador baseado em Chromium com ferramentas integradas."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vivaldi.png",
-          "source": "pacman",
-          "package": "vivaldi"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "vivaldi"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "vivaldi-stable"
+            }
+          }
         }
       ]
     },
@@ -134,8 +191,12 @@
             "pt": "Pacote oficial da OpenAI."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/chatgpt.png",
-          "source": "aur",
-          "package": "chatgpt-desktop"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "chatgpt-desktop"
+            }
+          }
         },
         {
           "key": "ai-claude-desktop",
@@ -149,8 +210,12 @@
             "pt": "Pacote oficial da Anthropic."
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/claude.png",
-          "source": "aur",
-          "package": "claude-desktop"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "claude-desktop"
+            }
+          }
         },
         {
           "key": "ai-claude-cli",
@@ -165,7 +230,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/claude.png",
           "source": "npm",
-          "package": "@anthropic-ai/claude-code"
+          "package": "@anthropic-ai/claude-code",
+          "launch": "terminal:claude"
         },
         {
           "key": "ai-grok",
@@ -180,7 +246,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/grok.png",
           "source": "script",
-          "package": "grok"
+          "package": "grok",
+          "launch": "terminal:grok"
         },
         {
           "key": "ai-opencode",
@@ -195,7 +262,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/opencode.png",
           "source": "npm",
-          "package": "opencode-ai"
+          "package": "opencode-ai",
+          "launch": "terminal:opencode"
         },
         {
           "key": "ai-codex-cli",
@@ -210,7 +278,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/codex-color.png",
           "source": "npm",
-          "package": "@openai/codex"
+          "package": "@openai/codex",
+          "launch": "terminal:codex"
         },
         {
           "key": "ai-codex-gui",
@@ -224,8 +293,12 @@
             "pt": "App Linux oficial instalado via install-arch.sh da OpenAI."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/chatgpt.png",
-          "source": "script",
-          "package": "chatgpt-bin"
+          "targets": {
+            "arch": {
+              "source": "script",
+              "package": "chatgpt-bin"
+            }
+          }
         },
         {
           "key": "ai-agy",
@@ -240,7 +313,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png",
           "source": "script",
-          "package": "agy"
+          "package": "agy",
+          "launch": "terminal:agy"
         },
         {
           "key": "ai-antigravity",
@@ -255,7 +329,8 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png",
           "source": "script",
-          "package": "antigravity"
+          "package": "antigravity",
+          "launch": "desktop:antigravity.desktop"
         },
         {
           "key": "ai-antigravity-ide",
@@ -270,7 +345,27 @@
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/google-antigravity.png",
           "source": "script",
-          "package": "antigravity-ide"
+          "package": "antigravity-ide",
+          "launch": "desktop:antigravity-ide.desktop"
+        },
+        {
+          "key": "ai-cherry-studio",
+          "name": "Cherry Studio",
+          "summary": {
+            "en": "Multi-provider desktop AI client",
+            "pt": "Cliente desktop para vários provedores de IA"
+          },
+          "description": {
+            "en": "Desktop AppImage supporting OpenAI, Claude, Gemini, DeepSeek, Ollama, and local models with unified chat and assistants.",
+            "pt": "AppImage desktop com suporte a OpenAI, Claude, Gemini, DeepSeek, Ollama e modelos locais com chat e assistentes unificados."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/chatgpt.png",
+          "targets": {
+            "debian": {
+              "source": "appimage",
+              "package": "cherry-studio"
+            }
+          }
         }
       ]
     },
@@ -293,8 +388,16 @@
             "pt": "Pacote oficial da 1Password."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/1password.png",
-          "source": "aur",
-          "package": "1password"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "1password"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "1password"
+            }
+          }
         },
         {
           "key": "tools-vscode",
@@ -308,8 +411,16 @@
             "pt": "Pacote oficial do Visual Studio Code."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/vscode.png",
-          "source": "aur",
-          "package": "visual-studio-code-bin"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "visual-studio-code-bin"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "code"
+            }
+          }
         },
         {
           "key": "tools-docker",
@@ -323,8 +434,17 @@
             "pt": "Docker Engine + Docker Compose oficiais com serviço habilitado."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/docker.png",
-          "source": "pacman",
-          "package": "docker"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "docker"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "docker.io"
+            }
+          },
+          "launch": false
         },
         {
           "key": "tools-telegram",
@@ -338,8 +458,16 @@
             "pt": "Cliente desktop oficial do Telegram."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/telegram.png",
-          "source": "pacman",
-          "package": "telegram-desktop"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "telegram-desktop"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "telegram-desktop"
+            }
+          }
         },
         {
           "key": "tools-discord",
@@ -353,8 +481,16 @@
             "pt": "Cliente Discord oficial para Linux."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/discord.png",
-          "source": "pacman",
-          "package": "discord"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "discord"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "discord"
+            }
+          }
         },
         {
           "key": "tools-spotify",
@@ -368,8 +504,16 @@
             "pt": "Cliente Spotify oficial."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/spotify.png",
-          "source": "aur",
-          "package": "spotify"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "spotify"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.spotify.Client"
+            }
+          }
         },
         {
           "key": "tools-vlc",
@@ -383,8 +527,16 @@
             "pt": "Player multimídia livre e de código aberto."
           },
           "icon": "https://raw.githubusercontent.com/videolan/vlc/master/share/icons/256x256/vlc.png",
-          "source": "pacman",
-          "package": "vlc"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "vlc"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "vlc"
+            }
+          }
         },
         {
           "key": "tools-libreoffice",
@@ -398,8 +550,16 @@
             "pt": "Suíte de escritório livre — documentos, planilhas, apresentações."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/libreoffice.png",
-          "source": "pacman",
-          "package": "libreoffice-fresh"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "libreoffice-fresh"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "libreoffice"
+            }
+          }
         },
         {
           "key": "tools-gimp",
@@ -413,8 +573,16 @@
             "pt": "Programa GNU de Manipulação de Imagem."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gimp.png",
-          "source": "pacman",
-          "package": "gimp"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "gimp"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "gimp"
+            }
+          }
         },
         {
           "key": "tools-obs",
@@ -428,8 +596,16 @@
             "pt": "Software de Transmissão Aberto."
           },
           "icon": "https://raw.githubusercontent.com/obsproject/obs-studio/master/frontend/forms/images/obs.png",
-          "source": "pacman",
-          "package": "obs-studio"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "obs-studio"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "obs-studio"
+            }
+          }
         },
         {
           "key": "tools-steam",
@@ -443,15 +619,20 @@
             "pt": "Cliente de jogos Steam da Valve."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/steam.png",
-          "source": "pacman",
-          "package": "steam"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "steam"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.valvesoftware.Steam"
+            }
+          }
         },
         {
           "key": "tools-xournalpp",
           "name": "Xournal++",
-          "icon": "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/icons/xournalpp.png",
-          "source": "pacman",
-          "package": "xournalpp",
           "summary": {
             "en": "Handwriting note-taking and PDF annotation with stylus support",
             "pt": "Anotações manuscritas e edição de PDF com suporte a caneta stylus"
@@ -459,14 +640,22 @@
           "description": {
             "en": "Ideal for 2-in-1 tablets with pressure-sensitive pens (4096 levels) and palm rejection.",
             "pt": "Ideal para tablets 2-em-1 com caneta sensível à pressão e rejeição de palma."
+          },
+          "icon": "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/icons/xournalpp.png",
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "xournalpp"
+            },
+            "debian": {
+              "source": "apt",
+              "package": "xournalpp"
+            }
           }
         },
         {
           "key": "tools-rnote",
           "name": "Rnote",
-          "icon": "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/icons/rnote.png",
-          "source": "pacman",
-          "package": "rnote",
           "summary": {
             "en": "Vector drawing and modern stylus notebook for tablets",
             "pt": "Caderno vetorial moderno para desenho e notas com caneta em tablets"
@@ -474,6 +663,17 @@
           "description": {
             "en": "Smooth infinite canvas vector sketching app built for touchscreens and stylus pens.",
             "pt": "Caderno de desenho vetorial com tela infinita feito para telas touch e caneta stylus."
+          },
+          "icon": "https://raw.githubusercontent.com/mmlo/cutefish-appcenter/main/catalog/icons/rnote.png",
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "rnote"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.github.flxzt.rnote"
+            }
           }
         },
         {
@@ -488,18 +688,155 @@
             "pt": "Compartilhamento rápido e open-source de arquivos na rede local entre Linux, macOS, Windows, Android e iOS."
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/localsend.png",
-          "source": "aur",
-          "package": "localsend-bin"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "localsend-bin"
+            },
+            "debian": {
+              "source": "deb",
+              "package": "localsend"
+            }
+          },
+          "launch": "desktop:localsend.desktop"
+        }
+      ]
+    },
+    {
+      "id": "portable-appimage",
+      "name": {
+        "en": "Portable Apps (AppImage)",
+        "pt": "Apps Portáteis (AppImage)"
+      },
+      "distros": [
+        "debian"
+      ],
+      "apps": [
+        {
+          "key": "appimage-obsidian",
+          "name": "Obsidian",
+          "summary": {
+            "en": "Private & flexible Markdown knowledge base",
+            "pt": "Base de conhecimento privada em Markdown"
+          },
+          "description": {
+            "en": "Powerful note-taking and personal knowledge graph app installed as an integrated AppImage.",
+            "pt": "Aplicativo poderoso de notas e grafo de conhecimento pessoal instalado como AppImage integrado."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/obsidian.png",
+          "targets": {
+            "debian": {
+              "source": "appimage",
+              "package": "obsidian"
+            }
+          }
+        },
+        {
+          "key": "appimage-krita",
+          "name": "Krita",
+          "summary": {
+            "en": "Professional digital painting & illustration studio",
+            "pt": "Estúdio profissional de pintura digital e ilustração"
+          },
+          "description": {
+            "en": "Full-featured open-source digital painting application for concept art, textures, matte painting, and comics.",
+            "pt": "Aplicativo open-source completo de pintura digital para arte conceitual, texturas, ilustração e quadrinhos."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/krita.png",
+          "targets": {
+            "debian": {
+              "source": "appimage",
+              "package": "krita"
+            }
+          }
+        },
+        {
+          "key": "appimage-freecad",
+          "name": "FreeCAD",
+          "summary": {
+            "en": "Open-source parametric 3D CAD modeler",
+            "pt": "Modelador CAD 3D paramétrico open-source"
+          },
+          "description": {
+            "en": "Multiplatform 3D modeling suite for engineering, architecture, and 3D printing.",
+            "pt": "Suíte multiplataforma de modelagem 3D para engenharia, arquitetura e impressão 3D."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/freecad.png",
+          "targets": {
+            "debian": {
+              "source": "appimage",
+              "package": "freecad"
+            }
+          }
+        },
+        {
+          "key": "appimage-bruno",
+          "name": "Bruno",
+          "summary": {
+            "en": "Fast Git-friendly API client (Postman alternative)",
+            "pt": "Cliente de APIs rápido amigável ao Git"
+          },
+          "description": {
+            "en": "Offline-only open-source API IDE storing collections directly in filesystem folders.",
+            "pt": "Cliente de APIs open-source e offline que salva coleções diretamente em pastas locais."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/bruno.png",
+          "targets": {
+            "debian": {
+              "source": "appimage",
+              "package": "bruno"
+            }
+          }
         }
       ]
     },
     {
       "id": "compatibility",
       "name": {
-        "en": "Compatibility (Android & Windows)",
-        "pt": "Compatibilidade (Android & Windows)"
+        "en": "Compatibility & Runtimes",
+        "pt": "Compatibilidade e Runtimes"
       },
       "apps": [
+        {
+          "key": "compat-flatpak",
+          "name": "Flatpak & Flathub",
+          "summary": {
+            "en": "Sandboxed Linux desktop app runtime (Flathub)",
+            "pt": "Runtime isolado para apps desktop Linux (Flathub)"
+          },
+          "description": {
+            "en": "Installs Flatpak and configures the official Flathub repository so sandboxed Linux apps work out of the box.",
+            "pt": "Instala o Flatpak e configura o repositório oficial Flathub para rodar apps Linux isolados."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/flatpak.png",
+          "targets": {
+            "debian": {
+              "source": "script",
+              "package": "flatpak"
+            }
+          },
+          "launch": false
+        },
+        {
+          "key": "compat-reef",
+          "name": "Cutefish Reef (macOS)",
+          "summary": {
+            "en": "Official Cutefish macOS compatibility layer",
+            "pt": "Camada oficial do Cutefish para apps macOS"
+          },
+          "description": {
+            "en": "Configures the official Cutefish Reef repository (trixie-nightly) and installs Reef to run macOS .app bundles.",
+            "pt": "Configura o repositório oficial Cutefish Reef (trixie-nightly) e instala o Reef para rodar apps macOS (.app)."
+          },
+          "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/macos.png",
+          "targets": {
+            "debian": {
+              "source": "script",
+              "package": "reef"
+            }
+          },
+          "launch": false
+        },
         {
           "key": "compat-waydroid",
           "name": "Waydroid (Android)",
@@ -512,8 +849,17 @@
             "pt": "Contêiner Android (LineageOS) integrado nativamente ao Wayland do Cutefish."
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/waydroid.png",
-          "source": "pacman",
-          "package": "waydroid"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "waydroid"
+            },
+            "debian": {
+              "source": "script",
+              "package": "waydroid"
+            }
+          },
+          "launch": "cmd:waydroid show-full-ui"
         },
         {
           "key": "compat-wine",
@@ -527,8 +873,17 @@
             "pt": "Wine 11 com WoW64 e Winetricks para rodar programas Windows direto no Linux."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/windows-11.png",
-          "source": "pacman",
-          "package": "wine"
+          "targets": {
+            "arch": {
+              "source": "pacman",
+              "package": "wine"
+            },
+            "debian": {
+              "source": "script",
+              "package": "wine"
+            }
+          },
+          "launch": false
         },
         {
           "key": "compat-bottles",
@@ -542,8 +897,16 @@
             "pt": "Gerencie ambientes Wine/Proton e adicione apps Windows ao menu do sistema."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/windows-11.png",
-          "source": "aur",
-          "package": "bottles"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "bottles"
+            },
+            "debian": {
+              "source": "flatpak",
+              "package": "com.usebottles.bottles"
+            }
+          }
         },
         {
           "key": "compat-winboat",
@@ -557,8 +920,12 @@
             "pt": "Executa apps Windows completos em janelas integradas via Docker, KVM e FreeRDP."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/windows-11.png",
-          "source": "aur",
-          "package": "winboat-bin"
+          "targets": {
+            "arch": {
+              "source": "aur",
+              "package": "winboat-bin"
+            }
+          }
         }
       ]
     },
@@ -586,9 +953,9 @@
             "pt": "Cliente open-source da Play Store para instalar Instagram, bancos, jogos e mais."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/google-play.png",
+          "meta": "fdroid:com.aurora.store",
           "source": "android",
-          "package": "com.aurora.store",
-          "meta": "fdroid:com.aurora.store"
+          "package": "com.aurora.store"
         },
         {
           "key": "android-fdroid",
@@ -602,9 +969,9 @@
             "pt": "Cliente oficial da loja F-Droid para aplicativos Android livres."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/f-droid.png",
+          "meta": "fdroid:org.fdroid.fdroid",
           "source": "android",
-          "package": "org.fdroid.fdroid",
-          "meta": "fdroid:org.fdroid.fdroid"
+          "package": "org.fdroid.fdroid"
         },
         {
           "key": "android-whatsapp",
@@ -618,9 +985,9 @@
             "pt": "APK oficial publicado diretamente pelo WhatsApp."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/whatsapp.png",
+          "meta": "direct:https://www.whatsapp.com/android/current/WhatsApp.apk",
           "source": "android",
-          "package": "com.whatsapp",
-          "meta": "direct:https://www.whatsapp.com/android/current/WhatsApp.apk"
+          "package": "com.whatsapp"
         },
         {
           "key": "android-telegram",
@@ -634,9 +1001,9 @@
             "pt": "APK oficial publicado diretamente pelo Telegram."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/telegram.png",
+          "meta": "direct:https://telegram.org/dl/android/apk",
           "source": "android",
-          "package": "org.telegram.messenger.web",
-          "meta": "direct:https://telegram.org/dl/android/apk"
+          "package": "org.telegram.messenger.web"
         },
         {
           "key": "android-newpipe",
@@ -650,9 +1017,9 @@
             "pt": "Release oficial do TeamNewPipe no GitHub."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/youtube.png",
+          "meta": "github:TeamNewPipe/NewPipe|^NewPipe_v[0-9.]+\\.apk$",
           "source": "android",
-          "package": "org.schabi.newpipe",
-          "meta": "github:TeamNewPipe/NewPipe|^NewPipe_v[0-9.]+\\.apk$"
+          "package": "org.schabi.newpipe"
         },
         {
           "key": "android-bitwarden",
@@ -666,9 +1033,9 @@
             "pt": "Release oficial Android da Bitwarden."
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/bitwarden.png",
+          "meta": "github:bitwarden/android|com\\.x8bit\\.bitwarden-fdroid\\.apk$",
           "source": "android",
-          "package": "com.x8bit.bitwarden",
-          "meta": "github:bitwarden/android|com\\.x8bit\\.bitwarden-fdroid\\.apk$"
+          "package": "com.x8bit.bitwarden"
         },
         {
           "key": "android-localsend",
@@ -682,9 +1049,9 @@
             "pt": "Envie arquivos pela rede local entre celular e PC."
           },
           "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons/png/localsend.png",
+          "meta": "fdroid:org.localsend.localsend_app",
           "source": "android",
-          "package": "org.localsend.localsend_app",
-          "meta": "fdroid:org.localsend.localsend_app"
+          "package": "org.localsend.localsend_app"
         },
         {
           "key": "android-termux",
@@ -698,9 +1065,9 @@
             "pt": "Versão oficial do Termux no F-Droid."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/terminal.png",
+          "meta": "fdroid:com.termux",
           "source": "android",
-          "package": "com.termux",
-          "meta": "fdroid:com.termux"
+          "package": "com.termux"
         },
         {
           "key": "android-organicmaps",
@@ -714,9 +1081,9 @@
             "pt": "Navegação offline baseada em OpenStreetMap com privacidade."
           },
           "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/google-maps.png",
+          "meta": "fdroid:app.organicmaps",
           "source": "android",
-          "package": "app.organicmaps",
-          "meta": "fdroid:app.organicmaps"
+          "package": "app.organicmaps"
         }
       ]
     },
